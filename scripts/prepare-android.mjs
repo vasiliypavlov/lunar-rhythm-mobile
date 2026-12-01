@@ -95,7 +95,7 @@ function resolveAppVersion() {
       // Ignore malformed candidate and try next
     }
   }
-  return { versionName: '1.1.0', versionCode: 10100 };
+  return { versionName: '1.2.2', versionCode: 10202 };
 }
 
 /**
