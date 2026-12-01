@@ -117,56 +117,114 @@ body {
 
 /* =====================================================
    Hero Header (~2.2 : 1 -> 400px x 176px)
+/* =====================================================
+   Hero Header (Unified Layout)
    ===================================================== */
 .hero-card {
   position: relative;
   width: 100%;
-  height: 176px;
+  min-height: 178px;
+  height: auto;
   flex-shrink: 0;
   background-color: var(--hero-bg);
   transition: background-color 240ms cubic-bezier(0.16, 1, 0.3, 1);
   display: flex;
-  align-items: center;
-  padding: 18px 54px 36px 14px;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 14px 12px 10px 12px;
   border-bottom: 1px solid rgba(255, 255, 255, 0.08);
 }
 
+.hero-top-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  min-height: 28px;
+  z-index: 3;
+}
+
 .hero-top-left-status {
-  position: absolute;
-  top: 10px;
-  left: 14px;
   display: inline-flex;
   align-items: center;
   gap: 5px;
   line-height: 1;
   user-select: none;
-  z-index: 2;
+  min-width: 0;
+  flex: 0 1 auto;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.hero-active-mode-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 13px;
+  height: 13px;
+  color: rgba(255, 255, 255, 0.94);
+  flex-shrink: 0;
+}
+
+.hero-status-icon {
+  width: 12px;
+  height: 12px;
+  display: none;
+}
+
+.hero-card.is-solar-mode .hero-status-icon.is-sun {
+  display: block;
+}
+
+.hero-card:not(.is-solar-mode) .hero-status-icon.is-moon {
+  display: block;
 }
 
 .hero-illumination {
   font-size: calc(11.5px * var(--font-scale));
   font-weight: 600;
   color: #ffffff;
-  opacity: 0.88;
+  opacity: 0.9;
   line-height: 1;
   letter-spacing: -0.01em;
+  white-space: nowrap;
+}
+
+.hero-top-right-controls {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.hero-main-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+  flex: 1 1 auto;
 }
 
 .hero-left {
+  position: relative;
   width: auto;
   display: flex;
   align-items: center;
   justify-content: flex-start;
   flex-shrink: 0;
-  margin-top: 2px;
 }
 
 .hero-celestial-toggle {
   position: relative;
   display: inline-flex;
   align-items: center;
-  justify-content: flex-start;
-  gap: 5px;
+  justify-content: center;
   padding: 0;
   margin: 0;
   border: none;
@@ -187,37 +245,38 @@ body {
 }
 
 .hero-celestial-mode-badge {
+  position: absolute;
+  left: -2px;
+  bottom: 0;
   display: inline-flex;
-  flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 5px;
-  width: 14px;
-  color: #ffffff;
+  width: 16px;
+  height: 16px;
+  color: rgba(255, 255, 255, 0.85);
   line-height: 1;
   pointer-events: none;
   user-select: none;
-  flex-shrink: 0;
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
+  z-index: 2;
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.55));
 }
 
 .hero-mode-icon {
-  width: 12px;
-  height: 12px;
-  display: block;
-  opacity: 0.36;
+  width: 13px;
+  height: 13px;
+  display: none;
+  opacity: 0.85;
   transition: opacity 150ms ease, transform 150ms ease;
 }
 
-.hero-card:not(.is-solar-mode) .hero-mode-icon.is-moon,
-.hero-card.is-solar-mode .hero-mode-icon.is-sun {
-  opacity: 0.98;
-  transform: scale(1.1);
+.hero-card.is-solar-mode .hero-mode-icon.is-moon,
+.hero-card:not(.is-solar-mode) .hero-mode-icon.is-sun {
+  display: block;
 }
 
 #moon-canvas {
-  width: 92px;
-  height: 92px;
+  width: 90px;
+  height: 90px;
   display: block;
   flex-shrink: 0;
 }
@@ -230,8 +289,8 @@ body {
   justify-content: center;
   align-items: flex-start;
   text-align: left;
-  gap: 4px;
-  padding-left: 8px;
+  gap: 3px;
+  padding-left: 4px;
   color: #ffffff;
 }
 
@@ -283,7 +342,7 @@ body {
 }
 
 .hero-bottom-row {
-  margin-top: 2px;
+  margin-top: 8px;
   display: flex;
   align-items: baseline;
   gap: 12px;
@@ -328,7 +387,7 @@ body {
 }
 
 .hero-rise-set {
-  margin-top: 2px;
+  margin-top: 3px;
   display: flex;
   flex-wrap: nowrap;
   align-items: baseline;
@@ -352,6 +411,12 @@ body {
   color: #ffffff;
 }
 
+.hero-rs-val.is-muted-note {
+  font-weight: 500;
+  font-size: calc(10.5px * var(--font-scale));
+  color: rgba(255, 255, 255, 0.8);
+}
+
 .hero-rs-word {
   font-size: calc(10px * var(--font-scale));
   font-weight: 500;
@@ -366,22 +431,21 @@ body {
   user-select: none;
   opacity: 0.94;
   cursor: default;
+  white-space: nowrap;
 }
 
 .hero-personal-trend {
-  position: absolute;
-  top: 8px;
-  right: 14px;
   display: inline-flex;
   align-items: center;
   justify-content: flex-end;
   gap: 5px;
+  margin-left: 2px;
   color: #ffffff;
   line-height: 1;
   user-select: none;
   opacity: 0.96;
   cursor: default;
-  z-index: 2;
+  min-width: 0;
 }
 
 .hero-personal-phase-word {
@@ -389,6 +453,8 @@ body {
   font-weight: 600;
   color: rgba(255, 255, 255, 0.92);
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .hero-speedometer-svg {
@@ -398,18 +464,8 @@ body {
   flex-shrink: 0;
 }
 
-.hero-tts-dock {
-  position: absolute;
-  top: 38px;
-  right: 14px;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 6px;
-  z-index: 3;
-}
-
 .hero-tts-btn {
+  position: relative;
   width: 28px;
   height: 28px;
   border-radius: 7px;
@@ -420,6 +476,7 @@ body {
   align-items: center;
   justify-content: center;
   cursor: pointer;
+  flex-shrink: 0;
   transition: background-color 150ms ease, border-color 150ms ease;
 }
 
@@ -428,16 +485,34 @@ body {
   border-color: rgba(255, 255, 255, 0.45);
 }
 
+.hero-tts-btn.is-speaking {
+  background: rgba(234, 179, 46, 0.24);
+  border-color: rgba(234, 179, 46, 0.65);
+  color: #fde68a;
+}
+
 .hero-tts-btn .icon-svg {
   width: 14px;
   height: 14px;
 }
 
+.hero-tts-btn .icon-stop,
+.hero-tts-btn.is-speaking .icon-speak {
+  display: none;
+}
+
+.hero-tts-btn.is-speaking .icon-stop {
+  display: block;
+}
+
 .hero-prompt-btn {
-  height: 28px;
+  position: relative;
+  width: auto;
   min-width: 28px;
   max-width: 28px;
-  padding: 0 6px;
+  height: 28px;
+  padding: 0;
+  gap: 0;
   border-radius: 7px;
   border: 1px solid rgba(255, 255, 255, 0.22);
   background: rgba(0, 0, 0, 0.24);
@@ -448,17 +523,9 @@ body {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 0;
-  overflow: hidden;
   cursor: pointer;
-  white-space: nowrap;
-  transition:
-    max-width 240ms cubic-bezier(0.16, 1, 0.3, 1),
-    padding 240ms cubic-bezier(0.16, 1, 0.3, 1),
-    border-radius 240ms cubic-bezier(0.16, 1, 0.3, 1),
-    gap 240ms cubic-bezier(0.16, 1, 0.3, 1),
-    background-color 180ms ease,
-    border-color 180ms ease;
+  flex-shrink: 0;
+  transition: max-width 220ms ease, padding 220ms ease, gap 220ms ease, background-color 180ms ease, border-color 180ms ease;
 }
 
 .hero-prompt-btn:hover {
@@ -467,12 +534,11 @@ body {
 }
 
 .hero-prompt-btn.is-copied {
-  max-width: 260px;
-  padding: 0 10px;
-  border-radius: 14px;
+  max-width: 210px;
+  padding: 0 9px;
   gap: 6px;
   background: rgba(27, 94, 32, 0.94);
-  border-color: rgba(52, 211, 153, 0.75);
+  border-color: rgba(52, 211, 153, 0.78);
   color: #ffffff;
 }
 
@@ -482,25 +548,38 @@ body {
   flex-shrink: 0;
 }
 
+.hero-prompt-btn .icon-check,
+.hero-prompt-btn.is-copied .icon-copy {
+  display: none;
+}
+
+.hero-prompt-btn.is-copied .icon-check {
+  display: block;
+}
+
 .hero-prompt-label {
-  display: inline-block;
+  order: -1;
   max-width: 0;
   opacity: 0;
   overflow: hidden;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.2;
   white-space: nowrap;
-  transition: max-width 240ms cubic-bezier(0.16, 1, 0.3, 1), opacity 180ms ease;
+  pointer-events: none;
+  transition: max-width 220ms ease, opacity 160ms ease;
 }
 
 .hero-prompt-btn.is-copied .hero-prompt-label {
-  max-width: 220px;
+  max-width: 170px;
   opacity: 1;
 }
 
 .hero-alarm-btn {
   position: absolute;
-  bottom: 36px;
-  left: 14px;
-  z-index: 4;
+  top: -2px;
+  left: -2px;
+  z-index: 5;
   width: 30px;
   height: 30px;
   border-radius: 8px;
@@ -528,10 +607,9 @@ body {
 
 /* 24h Illumination Gradient Bar at bottom of Hero */
 .hero-light-gradient {
-  position: absolute;
-  left: 14px;
-  right: 14px;
-  bottom: 8px;
+  position: relative;
+  width: 100%;
+  margin-top: 12px;
   height: 20px;
   border-radius: 999px;
   border: 1px solid rgba(255, 255, 255, 0.24);
@@ -541,6 +619,7 @@ body {
   user-select: none;
   z-index: 3;
   box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.35);
+  flex-shrink: 0;
 }
 
 .hero-light-cursor {
@@ -558,7 +637,7 @@ body {
 
 .hero-light-cursor-label {
   position: absolute;
-  bottom: calc(100% + 2px);
+  bottom: calc(100% + 5px);
   transform: translateX(-50%);
   font-size: 9.5px;
   font-weight: 700;
@@ -1581,7 +1660,21 @@ body {
   border: 1px solid var(--border-hairline);
   border-radius: 7px;
   padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
   font-size: calc(12px * var(--font-scale));
+  color: var(--text-primary);
+  line-height: 1.38;
+}
+
+.calc-preview-line {
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.calc-preview-line.is-secondary {
+  font-weight: 500;
   color: var(--text-secondary);
 }
 
@@ -1610,6 +1703,11 @@ body {
 .btn-primary-compact {
   background: var(--accent-gold);
   color: var(--btn-on-gold);
+}
+
+.btn-primary-compact.is-confirm-empty {
+  background: #d97706;
+  color: #ffffff;
 }
 
 .btn-secondary-compact {
@@ -1652,6 +1750,24 @@ body {
   justify-content: space-between;
   gap: 8px;
   flex-wrap: wrap;
+}
+
+.lunar-slider-head.solar-lon-head {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+}
+
+.lunar-slider-head .field-label {
+  color: var(--text-muted);
+  font-weight: 500;
+}
+
+.lunar-range-bounds,
+.lunar-slider-head .muted-meta {
+  font-size: calc(12px * var(--font-scale));
+  font-weight: 600;
+  color: var(--text-primary);
 }
 
 .lunar-time-slider {
@@ -1889,6 +2005,21 @@ body {
   color: var(--text-primary);
 }
 
+.solar-preview-head > span:first-child {
+  min-width: 0;
+}
+
+.solar-preview-head .muted-meta {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.solar-sr-block {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
 .solar-preview-interval {
   font-size: calc(12.5px * var(--font-scale));
   font-weight: 700;
@@ -2068,19 +2199,30 @@ body {
 
 .reminder-head {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
 }
 
-.reminder-meta {
-  font-size: calc(11.5px * var(--font-scale));
-  color: var(--text-secondary);
+.reminder-meta-primary {
+  font-size: calc(12.5px * var(--font-scale));
+  font-weight: 700;
+  color: var(--text-primary);
+  line-height: 1.3;
+}
+
+.reminder-meta-secondary {
+  font-size: calc(12px * var(--font-scale));
+  font-weight: 500;
+  color: var(--text-primary);
+  opacity: 0.84;
+  line-height: 1.3;
 }
 
 .reminder-text {
-  font-size: calc(13px * var(--font-scale));
-  color: var(--text-primary);
+  font-size: calc(12px * var(--font-scale));
+  font-weight: 400;
+  color: var(--text-secondary);
   line-height: 1.4;
 }
 
@@ -2300,12 +2442,34 @@ body {
   display: flex;
   flex-direction: column;
   gap: 6px;
+  min-width: 0;
+}
+
+.checkpoint-item .text-input:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+  border-color: rgba(234, 179, 46, 0.28);
+  color: var(--text-secondary);
 }
 
 .checkpoint-toggle {
   font-size: calc(12px * var(--font-scale));
   font-weight: 600;
   color: var(--text-primary);
+}
+
+.checkpoint-solar-toggle {
+  font-size: calc(11px * var(--font-scale));
+  font-weight: 500;
+  color: var(--text-secondary);
+  gap: 5px;
+  line-height: 1.15;
+}
+
+.checkpoint-solar-toggle input[type="checkbox"] {
+  width: 14px;
+  height: 14px;
+  flex: 0 0 auto;
 }
 
 .dict-lang-row {
@@ -2551,37 +2715,19 @@ textarea:focus-visible {
 .hero-card {
   height: auto;
   min-height: 214px;
-  padding-top: calc(24px + env(safe-area-inset-top, 0px));
+  padding-top: calc(16px + env(safe-area-inset-top, 0px));
   padding-left: calc(14px + env(safe-area-inset-left, 0px));
-  padding-right: calc(64px + env(safe-area-inset-right, 0px));
-  padding-bottom: calc(50px + env(safe-area-inset-bottom, 0px));
+  padding-right: calc(14px + env(safe-area-inset-right, 0px));
+  padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+  gap: 10px;
 }
 
-.hero-top-left-status {
-  top: calc(11px + env(safe-area-inset-top, 0px));
-  left: calc(14px + env(safe-area-inset-left, 0px));
-}
-
-.hero-personal-trend {
-  top: calc(10px + env(safe-area-inset-top, 0px));
-  right: calc(14px + env(safe-area-inset-right, 0px));
-}
-
-.hero-tts-dock {
-  top: calc(48px + env(safe-area-inset-top, 0px));
-  right: calc(14px + env(safe-area-inset-right, 0px));
-  gap: 6px;
-}
-
-.hero-alarm-btn {
-  left: calc(14px + env(safe-area-inset-left, 0px));
-  bottom: calc(44px + env(safe-area-inset-bottom, 0px));
+.hero-top-bar {
+  min-height: 36px;
 }
 
 .hero-light-gradient {
-  left: calc(14px + env(safe-area-inset-left, 0px));
-  right: calc(14px + env(safe-area-inset-right, 0px));
-  bottom: calc(13px + env(safe-area-inset-bottom, 0px));
+  margin-top: 14px;
   height: 22px;
 }
 
@@ -2609,8 +2755,6 @@ textarea:focus-visible {
 .btn-icon-secondary,
 .btn-close-small,
 .text-link-btn,
-.hero-tts-btn,
-.hero-prompt-btn,
 .hero-alarm-btn,
 .icon-btn-tiny,
 .checkbox-row,
@@ -2627,23 +2771,35 @@ textarea:focus-visible {
 }
 
 .hero-tts-btn {
-  width: 44px;
-  height: 44px;
-  border-radius: 10px;
-}
-
-.hero-tts-btn .icon-svg {
-  width: 18px;
-  height: 18px;
+  width: 36px;
+  height: 36px;
+  min-width: 36px;
+  min-height: 36px;
+  border-radius: 9px;
 }
 
 .hero-prompt-btn {
-  height: 44px;
-  min-width: 44px;
-  max-width: 44px;
-  padding: 0 10px;
+  width: auto;
+  height: 36px;
+  min-width: 36px;
+  max-width: 36px;
+  min-height: 36px;
+  border-radius: 9px;
 }
 
+.hero-prompt-btn.is-copied {
+  max-width: 210px;
+  padding: 0 9px;
+}
+
+.hero-tts-btn::after,
+.hero-prompt-btn::after {
+  content: "";
+  position: absolute;
+  inset: -4px;
+}
+
+.hero-tts-btn .icon-svg,
 .hero-prompt-btn .icon-svg {
   width: 16px;
   height: 16px;
@@ -2739,7 +2895,7 @@ textarea:focus-visible {
 :root[data-font-size="large"] .hero-card,
 :root[data-font-size="xlarge"] .hero-card {
   padding-left: calc(14px + env(safe-area-inset-left, 0px));
-  padding-right: calc(60px + env(safe-area-inset-right, 0px));
+  padding-right: calc(14px + env(safe-area-inset-right, 0px));
 }
 
 :root[data-font-size="xlarge"] #moon-canvas {
@@ -2764,6 +2920,26 @@ textarea:focus-visible {
   .hero-rise-set {
     gap: 6px;
     font-size: calc(10.5px * var(--font-scale));
+  }
+  .hero-tts-btn {
+    width: 34px;
+    height: 34px;
+    min-width: 34px;
+    min-height: 34px;
+  }
+  .hero-prompt-btn {
+    width: auto;
+    height: 34px;
+    min-width: 34px;
+    max-width: 34px;
+    min-height: 34px;
+  }
+  .hero-prompt-btn.is-copied {
+    max-width: 195px;
+    padding: 0 8px;
+  }
+  .hero-top-right-controls {
+    gap: 5px;
   }
 }
 
