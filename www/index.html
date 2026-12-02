@@ -439,7 +439,11 @@
           <div class="notif-toggles">
             <label class="checkbox-row">
               <input type="checkbox" id="input-alarm-push-enabled" />
-              <span data-i18n="settings_notif_alarm_push">Всплывающие уведомления для лунного будильника</span>
+              <span data-i18n="settings_notif_alarm_push">Всплывающие уведомления будильника</span>
+            </label>
+            <label class="checkbox-row">
+              <input type="checkbox" id="input-alarm-loud-enabled" />
+              <span data-i18n="settings_notif_alarm_loud">Режим громкого будильника</span>
             </label>
           </div>
           <div id="exact-alarm-panel" class="exact-alarm-panel hidden">
@@ -578,6 +582,20 @@
         <span data-i18n="nav_settings">Настройки</span>
       </button>
     </nav>
+  </div>
+
+  <div id="alarm-ring-overlay" class="alarm-ring-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="alarm-ring-kicker">
+    <div class="alarm-ring-card">
+      <div class="alarm-ring-icon" aria-hidden="true">⏰</div>
+      <div id="alarm-ring-kicker" class="alarm-ring-kicker" data-i18n="alarm_ring_title">Будильник</div>
+      <h3 id="alarm-ring-title" class="alarm-ring-title"></h3>
+      <p id="alarm-ring-text" class="alarm-ring-text"></p>
+      <div class="alarm-ring-actions">
+        <button type="button" id="btn-alarm-ring-speak" class="btn-primary-compact alarm-ring-btn" data-i18n="btn_alarm_speak">Озвучить</button>
+        <button type="button" id="btn-alarm-ring-snooze" class="btn-secondary-compact alarm-ring-btn" data-i18n="btn_alarm_snooze">Отложить (10 мин)</button>
+        <button type="button" id="btn-alarm-ring-dismiss" class="btn-ghost-compact alarm-ring-btn" data-i18n="btn_alarm_dismiss">Отключить</button>
+      </div>
+    </div>
   </div>
 
   <script type="module" src="app.js"></script>
