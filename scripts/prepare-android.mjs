@@ -744,7 +744,7 @@ public class LunarAlarmService extends Service {
         String dismissLabel = labels.optString("dismiss", "Отключить");
 
         String notifTitle = currentTitle.isEmpty() ? kicker : currentTitle;
-        String notifText = currentText.isEmpty() ? kicker : currentText;
+        String notifText = currentText;
 
         int smallIcon = getResources().getIdentifier("ic_stat_lunar", "drawable", getPackageName());
         if (smallIcon == 0) {
