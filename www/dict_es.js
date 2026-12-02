@@ -671,7 +671,7 @@ export const DICT_ES = {
     "msg_reminders_exported_docs": "Guardado en Documentos",
     "msg_reminders_exported_shared": "Archivo compartido",
     "msg_reminders_export_cancelled": "Guardado cancelado",
-    "msg_reminders_export_clipboard": ".ics copiado al portapapeles. Guarda el texto abajo o pégalo para restaurar",
+    "msg_reminders_export_clipboard": "Sin acceso al almacenamiento — texto .ics copiado al portapapeles.",
     "msg_reminders_exported_external": "Guardado en carpeta de la app (Files)",
     "reminders_backup_toggle": "Copia / pegar .ics como texto",
     "reminders_backup_title": "Copia de seguridad (.ics / .json)",

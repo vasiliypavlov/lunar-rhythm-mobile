@@ -671,7 +671,7 @@ export const DICT_RU = {
     "msg_reminders_exported_docs": "Сохранено в Документы",
     "msg_reminders_exported_shared": "Файл .ics передан",
     "msg_reminders_export_cancelled": "Сохранение отменено",
-    "msg_reminders_export_clipboard": ".ics скопирован в буфер. Сохраните текст ниже или вставьте его при восстановлении",
+    "msg_reminders_export_clipboard": "Нет доступа к хранилищу — текст .ics скопирован в буфер обмена.",
     "msg_reminders_exported_external": "Сохранено в папку приложения (Files)",
     "reminders_backup_toggle": "Резервная копия / вставка .ics текстом",
     "reminders_backup_title": "Резервная копия (.ics / .json)",

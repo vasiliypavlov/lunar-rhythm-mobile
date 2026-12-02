@@ -576,19 +576,18 @@ body {
 }
 
 .hero-alarm-btn {
-  position: absolute;
-  top: -2px;
-  left: -2px;
-  z-index: 5;
-  width: 30px;
-  height: 30px;
-  border-radius: 8px;
+  position: relative;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border-radius: 7px;
   border: 1px solid rgba(255, 255, 255, 0.35);
   background: #e65100;
   color: #ffffff;
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  flex-shrink: 0;
   cursor: pointer;
   box-shadow: 0 0 0 0 rgba(230, 81, 0, 0.65);
   animation: alarm-pulse 1.8s infinite cubic-bezier(0.16, 1, 0.3, 1);
@@ -601,8 +600,8 @@ body {
 }
 
 .hero-alarm-btn .icon-svg {
-  width: 15px;
-  height: 15px;
+  width: 14px;
+  height: 14px;
 }
 
 /* 24h Illumination Gradient Bar at bottom of Hero */
@@ -1764,10 +1763,16 @@ body {
 }
 
 .lunar-range-bounds,
+.lunar-range-zodiac,
 .lunar-slider-head .muted-meta {
   font-size: calc(12px * var(--font-scale));
   font-weight: 600;
   color: var(--text-primary);
+}
+
+.lunar-range-bounds,
+.lunar-range-zodiac {
+  text-align: center;
 }
 
 .lunar-time-slider {
@@ -2644,6 +2649,9 @@ body {
 .status-feedback {
   font-size: calc(12px * var(--font-scale));
   color: var(--semantic-positive);
+  text-align: center;
+  white-space: pre-line;
+  margin: 4px 0;
 }
 
 .status-feedback.error {
@@ -2760,7 +2768,6 @@ textarea:focus-visible {
 .btn-icon-secondary,
 .btn-close-small,
 .text-link-btn,
-.hero-alarm-btn,
 .icon-btn-tiny,
 .checkbox-row,
 .text-input,
@@ -2775,7 +2782,8 @@ textarea:focus-visible {
   padding: 6px 4px;
 }
 
-.hero-tts-btn {
+.hero-tts-btn,
+.hero-alarm-btn {
   width: 36px;
   height: 36px;
   min-width: 36px;
@@ -2798,27 +2806,18 @@ textarea:focus-visible {
 }
 
 .hero-tts-btn::after,
-.hero-prompt-btn::after {
+.hero-prompt-btn::after,
+.hero-alarm-btn::after {
   content: "";
   position: absolute;
   inset: -4px;
 }
 
 .hero-tts-btn .icon-svg,
-.hero-prompt-btn .icon-svg {
+.hero-prompt-btn .icon-svg,
+.hero-alarm-btn .icon-svg {
   width: 16px;
   height: 16px;
-}
-
-.hero-alarm-btn {
-  width: 44px;
-  height: 44px;
-  border-radius: 12px;
-}
-
-.hero-alarm-btn .icon-svg {
-  width: 20px;
-  height: 20px;
 }
 
 .btn-primary-action {
@@ -2938,7 +2937,8 @@ textarea:focus-visible {
     gap: 6px;
     font-size: calc(10.5px * var(--font-scale));
   }
-  .hero-tts-btn {
+  .hero-tts-btn,
+  .hero-alarm-btn {
     width: 34px;
     height: 34px;
     min-width: 34px;

@@ -156,6 +156,7 @@ function patchManifest() {
         '            android:name=".LunarAlarmActivity"\n' +
         '            android:exported="false"\n' +
         '            android:excludeFromRecents="true"\n' +
+        '            android:taskAffinity=""\n' +
         '            android:launchMode="singleTop"\n' +
         '            android:showWhenLocked="true"\n' +
         '            android:turnScreenOn="true"\n' +
@@ -913,7 +914,7 @@ public class LunarAlarmActivity extends Activity {
     private final BroadcastReceiver closeReceiver = new BroadcastReceiver() {
         @Override
         public void onReceive(Context context, Intent intent) {
-            if (!isFinishing()) finish();
+            if (!isFinishing()) finishAndRemoveTask();
         }
     };
 
@@ -1070,7 +1071,7 @@ public class LunarAlarmActivity extends Activity {
             Intent.FLAG_ACTIVITY_CLEAR_TOP
         );
         startActivity(launch);
-        finish();
+        finishAndRemoveTask();
     }
 
     private void onSnoozeClicked() {
@@ -1085,12 +1086,12 @@ public class LunarAlarmActivity extends Activity {
             LunarAlarmService.currentLunarDay
         );
         LunarAlarmService.stopNow(this);
-        finish();
+        finishAndRemoveTask();
     }
 
     private void onDismissClicked() {
         LunarAlarmService.stopNow(this);
-        finish();
+        finishAndRemoveTask();
     }
 
     private Button makeActionButton(String label, int bgColor, int fgColor, int topMarginPx) {
@@ -1248,6 +1249,9 @@ public class LunarAlarmPlugin extends Plugin {
             LunarAlarmService.currentLunarDay
         );
         LunarAlarmService.stopNow(getContext());
+        if (getActivity() != null) {
+            getActivity().moveTaskToBack(true);
+        }
         call.resolve();
     }
 

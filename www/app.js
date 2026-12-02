@@ -425,6 +425,44 @@ function formatHMMinutes(totalMinutes) {
   return `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}`;
 }
 
+function pad2(n) {
+  return String(Math.max(0, Math.floor(Number(n) || 0))).padStart(2, '0');
+}
+
+function formatHMInput(d = new Date()) {
+  const dt = d instanceof Date ? d : new Date(d);
+  return `${pad2(dt.getHours())}:${pad2(dt.getMinutes())}`;
+}
+
+function parseHHMMMinutes(hhmmStr, fallbackMinutes = 0) {
+  const m = /^(\d{1,2}):(\d{2})$/.exec(String(hhmmStr || '').trim());
+  if (!m) return fallbackMinutes;
+  const hh = Number(m[1]);
+  const mm = Number(m[2]);
+  if (!Number.isFinite(hh) || !Number.isFinite(mm)) return fallbackMinutes;
+  return hh * 60 + mm;
+}
+
+function resolveTodayCheckpointSlotIndex(now, state) {
+  const dt = now instanceof Date ? now : new Date(now || Date.now());
+  const defaultMap = { morning: '08:30', day: '13:30', evening: '20:30' };
+  const notifs = state?.notifications || {};
+  const getSlotMinutes = (slot, fallbackMins) => {
+    const manual = notifs[slot] || defaultMap[slot];
+    const autoSolar = notifs[`${slot}AutoSolar`] !== false;
+    const effStr = autoSolar ? resolveCheckpointSolarTimeStr(slot, dt, manual) : manual;
+    return parseHHMMMinutes(effStr, fallbackMins);
+  };
+  const morningMin = getSlotMinutes('morning', 480);
+  const dayMin = Math.max(morningMin + 1, getSlotMinutes('day', 780));
+  const eveningMin = Math.max(dayMin + 1, getSlotMinutes('evening', 1140));
+  const nowMin = dt.getHours() * 60 + dt.getMinutes();
+  if (nowMin < morningMin) return -1;
+  if (nowMin < dayMin) return 0;
+  if (nowMin < eveningMin) return 1;
+  return 2;
+}
+
 function formatDDMM(d, lang) {
   const dt = d instanceof Date ? d : new Date(d);
   return `${dt.getDate()} ${getShortMonth3(dt.getMonth(), lang)}`;
@@ -2596,7 +2634,7 @@ function renderAlarmRingOverlay(dict = getActiveDictionary()) {
   const titleEl = document.getElementById('alarm-ring-title');
   const textEl = document.getElementById('alarm-ring-text');
   if (titleEl) {
-    titleEl.textContent = alarm.labelTag || labels.alarm_ring_title || 'Будильник';
+    titleEl.textContent = alarm.title || alarm.labelTag || labels.alarm_ring_title || 'Будильник';
   }
   if (textEl) {
     textEl.textContent = alarm.text || labels.alarm_ring_empty || '';
@@ -2638,9 +2676,7 @@ function formatLunarSliderReadout(dateObj, dict = getActiveDictionary()) {
   const dt = dateObj instanceof Date ? dateObj : new Date(dateObj);
   const lang = dict.meta?.lang || 'ru-RU';
   const weekday = getShortWeekday(dt, lang);
-  const info = getMoonPhaseInfo(dt);
-  const signName = getLocalizedZodiacSign(dict, info.zodiacSign);
-  return `${formatHM(dt)} · ${formatDDMMYYYY(dt)} · ${weekday} · ${signName}`;
+  return `${formatHM(dt)} · ${formatDDMMYYYY(dt)} · ${weekday}`;
 }
 
 function updateDateContextButton(primaryDict = getActiveDictionary()) {
@@ -2689,12 +2725,13 @@ function populateLunarDaySelectOptions(dict = getActiveDictionary()) {
     const d = found.day || i + 1;
     const desc = getLunarDayPhaseDescriptor(d, now, found.lunation);
     const weekday = getShortWeekday(found.startDate, lang);
-    const startSign = getShortZodiacSign(dict, getMoonPhaseInfo(found.startDate).zodiacSign);
-    const endSign = getShortZodiacSign(dict, getMoonPhaseInfo(found.endDate).zodiacSign);
-    const signPart = startSign === endSign ? startSign : `${startSign}→${endSign}`;
+    const phasePart = desc.quarterMarker
+      ? desc.phaseGlyph
+      : `${desc.phaseGlyph} ${pad2(desc.phaseDayNum)}`;
+    const datePart = `${pad2(found.startDate.getDate())} ${getShortMonth3(found.startDate.getMonth(), lang)}`;
     const opt = document.createElement('option');
     opt.value = String(d);
-    opt.textContent = `${desc.shortBadge} · ${formatDDMM(found.startDate)} · ${weekday} · ${signPart}`;
+    opt.textContent = `${pad2(d)} · ${phasePart} · ${datePart} · ${weekday}`;
     lunarSelect.appendChild(opt);
   }
   lunarSelect.value = prevVal;
@@ -4215,9 +4252,7 @@ function renderHeroAndToday(primaryDict) {
     tips
   });
 
-  const activeSlot = personal ? personal.timeSlot : getTimeSlot(now);
-  const slotOrder = ['morning', 'day', 'evening'];
-  const activeSlotIdx = slotOrder.indexOf(activeSlot);
+  const activeSlotIdx = resolveTodayCheckpointSlotIndex(now, appState);
 
   slotCards.forEach((item, idx) => {
     const slotCard = document.createElement('article');
@@ -5835,7 +5870,14 @@ function updateLunarTimeSlider(dayNum = null, preferredMinutes = null) {
   boundsEl.textContent = isSameCalendarDay(found.startDate, found.endDate)
     ? `${formatDDMM(found.startDate)} · ${formatHM(found.startDate)}–${formatHM(found.endDate)}`
     : `${formatDDMM(found.startDate)} · ${formatHM(found.startDate)} — ${formatDDMM(found.endDate)} · ${formatHM(found.endDate)}`;
-  readoutEl.textContent = formatLunarSliderReadout(targetDate, getActiveDictionary());
+  const dict = getActiveDictionary();
+  const zodiacEl = document.getElementById('lunar-range-zodiac');
+  if (zodiacEl) {
+    const startSign = getLocalizedZodiacSign(dict, getMoonPhaseInfo(found.startDate).zodiacSign);
+    const endSign = getLocalizedZodiacSign(dict, getMoonPhaseInfo(found.endDate).zodiacSign);
+    zodiacEl.textContent = startSign === endSign ? startSign : `${startSign} → ${endSign}`;
+  }
+  readoutEl.textContent = formatLunarSliderReadout(targetDate, dict);
 }
 
 function handleLunarSliderInput() {
@@ -6536,6 +6578,61 @@ function getPlatformLabels() {
   return PLATFORM_LABELS[lang] || PLATFORM_LABELS.ru;
 }
 
+function formatUnifiedLunarNotificationTitle(dayNum, refDate, phaseBadge, labels, dict) {
+  const lang = dict?.meta?.lang || 'ru-RU';
+  const baseLang = String(lang).split('-')[0].toLowerCase();
+  const d = Math.max(1, Math.min(30, Number(dayNum) || 1));
+  const dt = refDate instanceof Date ? refDate : new Date(refDate || Date.now());
+  const desc = getLunarDayPhaseDescriptor(d, dt);
+  const dayOrd =
+    baseLang === 'ru'
+      ? getRuOrdinalNumeric(d)
+      : baseLang === 'en'
+      ? toEnglishOrdinal(d)
+      : String(d);
+  const dayPart = `${dayOrd} ${labels.lunar_day_short || 'л.д.'}`;
+  let phasePart = '';
+  if (d === 1 || desc.phaseGlyph === '○') {
+    phasePart = `○ ${labels.lunar_day_new_moon || 'новолуние'}`;
+  } else if (desc.phaseGlyph === '●') {
+    phasePart = `● ${labels.lunar_day_full_moon || 'полнолуние'}`;
+  } else if (desc.phaseGlyph.includes('¼') || desc.phaseGlyph.includes('¾')) {
+    phasePart = desc.phaseGlyph;
+  } else {
+    const pOrd =
+      baseLang === 'ru'
+        ? `${desc.phaseDayNum}-й`
+        : baseLang === 'en'
+        ? toEnglishOrdinal(desc.phaseDayNum)
+        : String(desc.phaseDayNum);
+    phasePart = `${desc.phaseGlyph} ${pOrd} ${labels.phase_day_short_unit || 'дн.'}`;
+  }
+  return phaseBadge
+    ? `☾ · ${phaseBadge} · ${dayPart} · ${phasePart}`
+    : `☾ · ${dayPart} · ${phasePart}`;
+}
+
+function formatUnifiedReminderTitle(rem, labels, dict) {
+  if (rem.mode === 'solar_daily') {
+    const slotTitle = stripLeadingOrderNumber(labels[`solar_slot_${rem.solarSlot}_title`] || rem.solarSlot || '☉');
+    return `☀ · ${slotTitle}`;
+  }
+  if (rem.mode === 'solar_year') {
+    const lon = Math.round(norm360(Number(rem.solarLon) || 0));
+    const signName = getLocalizedZodiacSign(dict, getZodiacSign(lon));
+    return `☉ · ${lon}° · ${signName}`;
+  }
+  if (rem.mode === 'light_alt') {
+    const alt = Number(rem.targetAltDeg ?? rem.lightTargetAltDeg) || 0;
+    const altStr = `${alt >= 0 ? '+' : '−'}${Math.abs(alt).toFixed(1)}°`;
+    const bodyIcon = rem.lightBody === 'moon' ? '☾' : '☀';
+    return `${bodyIcon} · ${altStr}`;
+  }
+  const refDate = rem.nextTriggerAt ? new Date(rem.nextTriggerAt) : new Date();
+  const dayNum = rem.lunarDay || getCalendarDayLunarSummary(refDate, refDate).activeLunarDay;
+  return formatUnifiedLunarNotificationTitle(dayNum, refDate, null, labels, dict);
+}
+
 /**
  * Builds the content of a daily checkpoint notification for a specific moment.
  * Mirrors showCheckpointNotification() from the extension's background.js.
@@ -6545,7 +6642,7 @@ function buildCheckpointContent(targetMoment, slot, dict, state) {
   const summary = getCalendarDayLunarSummary(targetMoment, targetMoment);
   const signLabel = getLocalizedZodiacSign(dict, summary.phaseInfo.zodiacSign);
 
-  let title = `${labels.app_title} · ${summary.activeLunarDay} ${labels.lunar_day_short}`;
+  let title = formatUnifiedLunarNotificationTitle(summary.activeLunarDay, targetMoment, null, labels, dict);
   let message = `${signLabel} · ${summary.phaseInfo.illuminationExact.toFixed(1)}%`;
 
   const primaryScope = getPrimaryDictionaryInfo(state).scope;
@@ -6575,7 +6672,7 @@ function buildCheckpointContent(targetMoment, slot, dict, state) {
         tip = rawTip;
       }
       const roleTone = dict.role_tone?.[personal.roleKey]?.[personal.phaseKey] || '';
-      title = `${labels.app_title} · ${phaseObj.badge} (${summary.activeLunarDay} ${labels.lunar_day_short})`;
+      title = formatUnifiedLunarNotificationTitle(summary.activeLunarDay, targetMoment, phaseObj.badge, labels, dict);
       message = [phaseObj.title + '.', roleTone, tip].filter(Boolean).join(' ').trim();
     }
   }
@@ -6588,18 +6685,8 @@ function buildCheckpointContent(targetMoment, slot, dict, state) {
  */
 function buildAlarmContent(reminder, dict) {
   const labels = getUILabels(dict);
-  let tag = `${reminder.lunarDay} ${labels.lunar_day_short}`;
-  if (reminder.mode === 'solar_daily') {
-    tag = `☀ ${stripLeadingOrderNumber(labels[`solar_slot_${reminder.solarSlot}_title`] || reminder.solarSlot || '☉')}`;
-  } else if (reminder.mode === 'light_alt') {
-    const alt = Number(reminder.targetAltDeg ?? reminder.lightTargetAltDeg) || 0;
-    const altStr = `${alt >= 0 ? '+' : ''}${alt.toFixed(1)}°`;
-    tag = `${reminder.lightBody === 'moon' ? '☾' : '☀'} ${altStr}`;
-  } else if (reminder.mode === 'solar_year') {
-    tag = `☉ ${Math.round(norm360(Number(reminder.solarLon) || 0))}°`;
-  }
   return {
-    title: `${labels.app_title} · ${tag}`,
+    title: formatUnifiedReminderTitle(reminder, labels, dict),
     body: reminder.text || labels.reminder_prefix_tts || ''
   };
 }
@@ -7169,6 +7256,13 @@ function bindEvents() {
       appState.activeAlarm = null;
       await stateStore.saveState({ ringingAlarm: null, activeAlarm: null });
       renderUI();
+      if (!nativeAlarm.isAvailable()) {
+        try {
+          await window.Capacitor?.Plugins?.App?.minimizeApp?.();
+        } catch {
+          /* ignore on web */
+        }
+      }
     });
   }
   const ringDismissBtn = document.getElementById('btn-alarm-ring-dismiss');
@@ -7345,11 +7439,20 @@ function bindEvents() {
   // Reminders Tab: Form toggle, Import/Export (.ics) & Mode switch
   const formEl = document.getElementById('reminder-form');
   const remindersStatusEl = document.getElementById('reminders-status-msg');
+  let remindersStatusTimer = null;
   const showRemindersStatus = (text, isError = false) => {
     if (!remindersStatusEl) return;
+    if (remindersStatusTimer) {
+      clearTimeout(remindersStatusTimer);
+      remindersStatusTimer = null;
+    }
     remindersStatusEl.textContent = text;
     remindersStatusEl.classList.remove('hidden');
     remindersStatusEl.classList.toggle('error', Boolean(isError));
+    remindersStatusTimer = setTimeout(() => {
+      remindersStatusEl.classList.add('hidden');
+      remindersStatusTimer = null;
+    }, 3500);
   };
 
   const resetReminderFormToNew = () => {
@@ -7366,7 +7469,7 @@ function bindEvents() {
       btn.classList.toggle('active', (btn.dataset.color || 'none') === 'none');
     });
     const calTimeEl = document.getElementById('input-calendar-time');
-    if (calTimeEl) calTimeEl.value = '09:00';
+    if (calTimeEl) calTimeEl.value = formatHMInput(new Date());
     document.getElementById('input-repeat-monthly').checked = false;
     const solarDailySlider = document.getElementById('input-solar-daily-slider');
     if (solarDailySlider) solarDailySlider.value = '4';
@@ -7686,20 +7789,20 @@ function bindEvents() {
       }
       const count = appState.reminders.length;
       if (result.method === 'documents') {
-        showRemindersStatus(`${labels.msg_reminders_exported_docs || labels.msg_reminders_exported}: ${filename} (${count})`, false);
+        showRemindersStatus(`${labels.msg_reminders_exported_docs || labels.msg_reminders_exported}:\n${filename} (${count})`, false);
       } else if (result.method === 'external') {
-        showRemindersStatus(`${labels.msg_reminders_exported_external || labels.msg_reminders_exported}: ${filename} (${count})`, false);
+        showRemindersStatus(`${labels.msg_reminders_exported_external || labels.msg_reminders_exported}:\n${filename} (${count})`, false);
       } else if (result.method === 'share') {
-        showRemindersStatus(`${labels.msg_reminders_exported_shared || labels.msg_reminders_exported}: ${filename} (${count})`, false);
+        showRemindersStatus(`${labels.msg_reminders_exported_shared || labels.msg_reminders_exported}:\n${filename} (${count})`, false);
       } else if (result.method === 'clipboard') {
         if (backupTextareaEl) backupTextareaEl.value = icsContent;
         if (backupCardEl) {
           formEl.classList.add('hidden');
           backupCardEl.classList.remove('hidden');
         }
-        showRemindersStatus(`${labels.msg_reminders_export_clipboard || labels.msg_reminders_exported}: ${filename} (${count})`, false);
+        showRemindersStatus(`${labels.msg_reminders_export_clipboard || labels.msg_reminders_exported}`, false);
       } else {
-        showRemindersStatus(`${labels.msg_reminders_exported}: ${filename} (${count})`, false);
+        showRemindersStatus(`${labels.msg_reminders_exported}:\n${filename} (${count})`, false);
       }
     });
   }
@@ -7875,6 +7978,7 @@ function bindEvents() {
   calInput.value = formatIsoToDisplayDate(todayIso);
   if (calPicker) calPicker.value = todayIso;
   if (calTimeInput) {
+    calTimeInput.value = formatHMInput(new Date());
     calTimeInput.addEventListener('change', updateCalendarDateCalcPreview);
   }
 
@@ -8076,6 +8180,10 @@ function bindEvents() {
     await persistReminders(updatedReminders);
     document.getElementById('input-reminder-text').value = '';
     formEl.classList.add('hidden');
+    if (remindersStatusTimer) {
+      clearTimeout(remindersStatusTimer);
+      remindersStatusTimer = null;
+    }
     if (remindersStatusEl) remindersStatusEl.classList.add('hidden');
     renderUI();
   });

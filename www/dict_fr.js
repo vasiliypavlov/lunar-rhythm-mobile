@@ -671,7 +671,7 @@ export const DICT_FR = {
     "msg_reminders_exported_docs": "Enregistré dans Documents",
     "msg_reminders_exported_shared": "Fichier partagé",
     "msg_reminders_export_cancelled": "Enregistrement annulé",
-    "msg_reminders_export_clipboard": ".ics copié dans le presse-papiers. Enregistrez le texte ci-dessous ou collez-le pour restaurer",
+    "msg_reminders_export_clipboard": "Pas d'accès au stockage — texte .ics copié dans le presse-papiers.",
     "msg_reminders_exported_external": "Enregistré dans le dossier de l’app (Files)",
     "reminders_backup_toggle": "Sauvegarde texte / coller .ics",
     "reminders_backup_title": "Sauvegarde (.ics / .json)",
