@@ -69,6 +69,17 @@ jobs:
         working-directory: android
         run: ./gradlew assembleRelease --no-daemon --stacktrace
 
+      - name: Подпись release APK собственным ключом
+        id: sign_app
+        if: ${{ secrets.KEYSTORE_BASE64 != '' }}
+        uses: r0adkll/sign-android-release@v1
+        with:
+          releaseDirectory: android/app/build/outputs/apk/release
+          signingKeyBase64: ${{ secrets.KEYSTORE_BASE64 }}
+          alias: ${{ secrets.KEY_ALIAS }}
+          keyStorePassword: ${{ secrets.KEYSTORE_PASSWORD }}
+          keyPassword: ${{ secrets.KEY_PASSWORD }}
+
       - name: Проверка наличия артефактов
         run: |
           set -e
@@ -85,7 +96,17 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
-      - name: Загрузка unsigned release APK в Artifacts
+      - name: Загрузка signed release APK в Artifacts
+        if: ${{ steps.sign_app.outcome == 'success' }}
+        uses: actions/upload-artifact@v5
+        with:
+          name: lunar-rhythm-mobile-release-signed-apk
+          path: ${{ steps.sign_app.outputs.signedReleaseFile }}
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Загрузка unsigned release APK в Artifacts (если ключ не задан)
+        if: ${{ steps.sign_app.outcome != 'success' }}
         uses: actions/upload-artifact@v5
         with:
           name: lunar-rhythm-mobile-release-unsigned-apk
@@ -97,10 +118,15 @@ jobs:
         run: |
           echo "### Готово ✅" >> "$GITHUB_STEP_SUMMARY"
           echo "" >> "$GITHUB_STEP_SUMMARY"
-          echo "**Debug APK (можно установить сразу):**" >> "$GITHUB_STEP_SUMMARY"
+          echo "**Debug APK (для отладки):**" >> "$GITHUB_STEP_SUMMARY"
           echo '`lunar-rhythm-mobile-debug-apk` → `app-debug.apk`' >> "$GITHUB_STEP_SUMMARY"
           echo "" >> "$GITHUB_STEP_SUMMARY"
-          echo "**Release APK (без подписи, требует собственного ключа):**" >> "$GITHUB_STEP_SUMMARY"
-          echo '`lunar-rhythm-mobile-release-unsigned-apk` → `app-release-unsigned.apk`' >> "$GITHUB_STEP_SUMMARY"
+          if [ "${{ steps.sign_app.outcome }}" = "success" ]; then
+            echo "**Signed Release APK (подписан вашим ключом, готов к установке и публикации):**" >> "$GITHUB_STEP_SUMMARY"
+            echo '`lunar-rhythm-mobile-release-signed-apk`' >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "**Unsigned Release APK (без подписи):**" >> "$GITHUB_STEP_SUMMARY"
+            echo '`lunar-rhythm-mobile-release-unsigned-apk` → `app-release-unsigned.apk`' >> "$GITHUB_STEP_SUMMARY"
+          fi
           echo "" >> "$GITHUB_STEP_SUMMARY"
           echo "Скачайте файлы во вкладке **Actions** → **Artifacts** → нужный артефакт." >> "$GITHUB_STEP_SUMMARY"
