@@ -30,6 +30,15 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v6
 
+      - name: Получение имени и версии приложения
+        id: meta
+        run: |
+          APP_NAME=$(node -p "require('./package.json').name")
+          APP_VERSION=$(node -p "require('./package.json').version")
+          APK_FILENAME="${APP_NAME}-v${APP_VERSION}.apk"
+          echo "apk_filename=$APK_FILENAME" >> "$GITHUB_OUTPUT"
+          echo "Итоговое имя APK: $APK_FILENAME"
+
       - name: Установка Node.js 22
         uses: actions/setup-node@v5
         with:
@@ -74,13 +83,34 @@ jobs:
       - name: Подпись release APK собственным ключом
         id: sign_app
         if: env.HAS_KEYSTORE == 'true'
-        uses: r0adkll/sign-android-release@v1
-        with:
-          releaseDirectory: android/app/build/outputs/apk/release
-          signingKeyBase64: ${{ secrets.KEYSTORE_BASE64 }}
-          alias: ${{ secrets.KEY_ALIAS }}
-          keyStorePassword: ${{ secrets.KEYSTORE_PASSWORD }}
-          keyPassword: ${{ secrets.KEY_PASSWORD }}
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+          APK_FILENAME: ${{ steps.meta.outputs.apk_filename }}
+        run: |
+          set -e
+          BUILD_TOOLS_DIR=$(ls -d "$ANDROID_HOME/build-tools/"* | sort -V | tail -n 1)
+          echo "Используем Android Build Tools: $BUILD_TOOLS_DIR"
+
+          echo "$KEYSTORE_BASE64" | base64 --decode > release.jks
+
+          UNSIGNED_APK="android/app/build/outputs/apk/release/app-release-unsigned.apk"
+          ALIGNED_APK="android/app/build/outputs/apk/release/app-release-aligned.apk"
+          SIGNED_APK="android/app/build/outputs/apk/release/${APK_FILENAME}"
+
+          "$BUILD_TOOLS_DIR/zipalign" -v -p 4 "$UNSIGNED_APK" "$ALIGNED_APK"
+          "$BUILD_TOOLS_DIR/apksigner" sign \
+            --ks release.jks \
+            --ks-pass "env:KEYSTORE_PASSWORD" \
+            --ks-key-alias "$KEY_ALIAS" \
+            --key-pass "env:KEY_PASSWORD" \
+            --out "$SIGNED_APK" \
+            "$ALIGNED_APK"
+
+          "$BUILD_TOOLS_DIR/apksigner" verify "$SIGNED_APK"
+          rm -f release.jks "$ALIGNED_APK"
 
       - name: Проверка наличия артефактов
         run: |
@@ -103,7 +133,7 @@ jobs:
         uses: actions/upload-artifact@v5
         with:
           name: lunar-rhythm-mobile-release-signed-apk
-          path: ${{ steps.sign_app.outputs.signedReleaseFile }}
+          path: android/app/build/outputs/apk/release/${{ steps.meta.outputs.apk_filename }}
           if-no-files-found: error
           retention-days: 30
 
@@ -125,7 +155,7 @@ jobs:
           echo "" >> "$GITHUB_STEP_SUMMARY"
           if [ "${{ steps.sign_app.outcome }}" = "success" ]; then
             echo "**Signed Release APK (подписан вашим ключом, готов к установке и публикации):**" >> "$GITHUB_STEP_SUMMARY"
-            echo '`lunar-rhythm-mobile-release-signed-apk`' >> "$GITHUB_STEP_SUMMARY"
+            echo "\`lunar-rhythm-mobile-release-signed-apk\` → \`${{ steps.meta.outputs.apk_filename }}\`" >> "$GITHUB_STEP_SUMMARY"
           else
             echo "**Unsigned Release APK (без подписи):**" >> "$GITHUB_STEP_SUMMARY"
             echo '`lunar-rhythm-mobile-release-unsigned-apk` → `app-release-unsigned.apk`' >> "$GITHUB_STEP_SUMMARY"
