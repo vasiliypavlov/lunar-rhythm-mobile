@@ -1,6 +1,6 @@
 {
   "name": "lunar-rhythm-mobile",
-  "version": "1.3.3",
+  "version": "1.3.4",
   "private": true,
   "description": "Ритм Дня — Android-приложение на базе Capacitor, портированное из Chrome-расширения lunar-rhythm-ext",
   "license": "GPL-3.0",
