@@ -6953,11 +6953,20 @@ function computeAlarmOccurrences(reminder) {
   return moments;
 }
 
+let rescheduleNotificationsQueue = Promise.resolve();
+
 /**
- * Rebuilds the full notification schedule: cancels the previous one and
- * schedules the daily checkpoints plus the lunar alarms.
+ * Rebuilds the full notification schedule in a serialized queue so concurrent
+ * triggers (foreground polling, notification receipt, app resume) never interleave.
  */
-async function rescheduleNotifications() {
+function rescheduleNotifications() {
+  rescheduleNotificationsQueue = rescheduleNotificationsQueue
+    .catch(() => {})
+    .then(() => runRescheduleNotifications());
+  return rescheduleNotificationsQueue;
+}
+
+async function runRescheduleNotifications() {
   const state = appState;
   const dict = getActiveDictionary();
   const baseDict = getActiveBaseDictionary();
@@ -6967,13 +6976,21 @@ async function rescheduleNotifications() {
 
   if (useNativeLoud) {
     const nativePayloads = [];
+    const usedNativeIds = new Set();
     enabledReminders.forEach((reminder, reminderIndex) => {
       const occurrences = computeAlarmOccurrences(reminder);
       const content = buildAlarmContent(reminder, dict);
       const cleanNoteText = String(reminder.text || '').trim();
       occurrences.forEach((at, occurrenceIndex) => {
+        let alarmId = notifications.alarmNotificationId(
+          reminder.id || reminderIndex,
+          at.getTime(),
+          occurrenceIndex
+        );
+        while (usedNativeIds.has(alarmId)) alarmId += 1;
+        usedNativeIds.add(alarmId);
         nativePayloads.push({
-          alarmId: notifications.alarmNotificationId(reminderIndex, occurrenceIndex),
+          alarmId,
           triggerAt: at.getTime(),
           reminderId: reminder.id,
           title: content.title,
@@ -7009,6 +7026,7 @@ async function rescheduleNotifications() {
   const now = new Date();
   const checkpointItems = [];
   const alarmItems = [];
+  const usedPushIds = new Set();
 
   // Reminder push alarms: scheduled independently of native loud alarm so missed/shorter alerts stay in shade.
   if (state.notifications.alarmPushEnabled) {
@@ -7016,8 +7034,15 @@ async function rescheduleNotifications() {
       const occurrences = computeAlarmOccurrences(reminder);
       const content = buildAlarmContent(reminder, dict);
       occurrences.forEach((at, occurrenceIndex) => {
+        let notifId = notifications.alarmNotificationId(
+          reminder.id || reminderIndex,
+          at.getTime(),
+          occurrenceIndex
+        );
+        while (usedPushIds.has(notifId)) notifId += 1;
+        usedPushIds.add(notifId);
         alarmItems.push({
-          id: notifications.alarmNotificationId(reminderIndex, occurrenceIndex),
+          id: notifId,
           title: content.title,
           body: content.body,
           channelId: notifications.CHANNEL_ALARM,
@@ -7070,7 +7095,7 @@ async function rescheduleNotifications() {
 
       const content = buildCheckpointContent(at, slot, dict, state);
       checkpointItems.push({
-        id: notifications.checkpointNotificationId(slotIndex, dayOffset),
+        id: notifications.checkpointNotificationId(slotIndex, dayOffset, at),
         title: content.title,
         body: content.body,
         channelId: notifications.CHANNEL_CHECKPOINT,
@@ -9153,7 +9178,10 @@ function registerNotificationHandlers() {
     await speakText(buildBriefingSpeechText());
   });
 
-  notifications.onNotificationReceived(async ({ title, body, extra }) => {
+  notifications.onNotificationReceived(async ({ id, title, body, extra }) => {
+    if (Number.isFinite(id)) {
+      notifications.markNotificationDelivered(id);
+    }
     const kind = extra?.kind || 'checkpoint';
     if (kind !== 'reminder') return;
 
