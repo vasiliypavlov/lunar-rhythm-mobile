@@ -1198,6 +1198,7 @@ body {
   flex-direction: column;
   gap: 6px;
   padding-top: 2px;
+  touch-action: pan-y;
 }
 
 .calendar-grid-nav {
@@ -1273,6 +1274,37 @@ body {
   background: var(--bg-surface);
   border: 1px solid var(--border-hairline);
   border-radius: 10px;
+  transition: transform 140ms ease-out;
+}
+
+@keyframes calendar-swipe-next {
+  from {
+    opacity: 0.72;
+    transform: translateX(18px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes calendar-swipe-prev {
+  from {
+    opacity: 0.72;
+    transform: translateX(-18px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+.calendar-grid.is-swipe-next {
+  animation: calendar-swipe-next 180ms ease-out;
+}
+
+.calendar-grid.is-swipe-prev {
+  animation: calendar-swipe-prev 180ms ease-out;
 }
 
 .calendar-cell {
@@ -1774,6 +1806,11 @@ body {
   color: var(--text-primary);
 }
 
+.lunar-slider-head .muted-meta {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
 .lunar-range-bounds,
 .lunar-range-zodiac {
   text-align: center;
@@ -1996,6 +2033,16 @@ body {
 .solar-wheel-tick.active {
   color: var(--accent-text);
   background: var(--bg-surface-hover);
+}
+
+.solar-year-date-readout {
+  margin-top: 2px;
+  padding-top: 2px;
+  text-align: center;
+  font-size: calc(12.5px * var(--font-scale));
+  font-weight: 700;
+  color: var(--accent-text);
+  line-height: 1.25;
 }
 
 .solar-preview-card {
@@ -2774,15 +2821,44 @@ textarea:focus-visible {
   padding-left: calc(14px + env(safe-area-inset-left, 0px));
   padding-right: calc(14px + env(safe-area-inset-right, 0px));
   padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px));
-  gap: 10px;
+  gap: 12px;
 }
 
 .hero-top-bar {
   min-height: 36px;
 }
 
+.hero-main-row {
+  gap: 12px;
+}
+
+.hero-center {
+  gap: 6px;
+  padding-left: 4px;
+}
+
+.hero-top-row {
+  line-height: 1.18;
+}
+
+.hero-zodiac-meta {
+  line-height: 1.2;
+}
+
+.hero-bottom-row {
+  margin-top: 2px;
+  gap: 14px;
+  line-height: 1.2;
+}
+
+.hero-rise-set {
+  margin-top: 2px;
+  gap: 6px 12px;
+  line-height: 1.25;
+}
+
 .hero-light-gradient {
-  margin-top: 14px;
+  margin-top: 12px;
   height: 22px;
 }
 
@@ -2965,8 +3041,11 @@ textarea:focus-visible {
   height: clamp(70px, 19vw, 84px);
 }
 
+:root[data-font-size="large"] .hero-rise-set,
 :root[data-font-size="xlarge"] .hero-rise-set {
   white-space: normal;
+  flex-wrap: wrap;
+  row-gap: 4px;
 }
 
 /* --- Wider screens (tablets): keep the column centred and readable --- */
@@ -3087,7 +3166,15 @@ textarea:focus-visible {
 
 .solar-submode-tabs .seg-btn {
   min-height: 38px;
+  padding: 6px 6px;
   font-size: calc(11.5px * var(--font-scale));
+}
+
+:root[data-font-size="large"] .solar-submode-tabs .seg-btn,
+:root[data-font-size="xlarge"] .solar-submode-tabs .seg-btn {
+  padding: 6px 4px;
+  font-size: calc(10.5px * var(--font-scale));
+  letter-spacing: -0.015em;
 }
 
 .solar-daily-tick {
