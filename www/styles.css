@@ -1796,7 +1796,7 @@ body {
 }
 
 .solar-slider-wrap {
-  gap: 8px;
+  gap: 10px;
 }
 
 #input-solar-daily-slider,
@@ -1806,6 +1806,7 @@ body {
   height: 7px;
   border-radius: 999px;
   outline: none;
+  margin: 8px 0 10px;
   background: linear-gradient(
     90deg,
     #0c1020 0%,
@@ -1935,6 +1936,11 @@ body {
   position: relative;
   display: flex;
   align-items: center;
+  margin: 6px 0 8px;
+}
+
+.solar-lon-slider-shell .lunar-time-slider {
+  margin: 0;
 }
 
 .solar-today-marker {
@@ -3184,5 +3190,57 @@ textarea:focus-visible {
   font-weight: 600;
   border-radius: 12px;
   cursor: pointer;
+}
+
+.push-alarm-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 8px 12px 0;
+  padding: 10px 12px;
+  background: var(--bg-surface);
+  border: 1px solid rgba(230, 81, 0, 0.55);
+  border-left: 4px solid #E65100;
+  border-radius: 10px;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.28);
+}
+
+.push-alarm-banner.hidden {
+  display: none;
+}
+
+.push-alarm-banner-body {
+  min-width: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.push-alarm-banner-title {
+  font-size: calc(12px * var(--font-scale));
+  font-weight: 700;
+  color: var(--text-primary);
+  line-height: 1.3;
+}
+
+.push-alarm-banner-text {
+  margin: 0;
+  font-size: calc(12px * var(--font-scale));
+  color: var(--text-secondary);
+  line-height: 1.35;
+  word-break: break-word;
+}
+
+.push-alarm-banner-text.hidden {
+  display: none;
+}
+
+.push-alarm-banner-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
 }
 

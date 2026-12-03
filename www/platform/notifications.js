@@ -20,9 +20,9 @@
 import { getPlugin, addPluginListener } from './capacitor.js';
 
 /** Канал ежедневных сводок. */
-export const CHANNEL_CHECKPOINT = 'lunar_checkpoint';
+export const CHANNEL_CHECKPOINT = 'lunar_checkpoint_v2';
 /** Канал лунного будильника. */
-export const CHANNEL_ALARM = 'lunar_alarm';
+export const CHANNEL_ALARM = 'lunar_alarm_v2';
 
 /** Важность канала: 5 = IMPORTANCE_HIGH (звук + вибрация). */
 const IMPORTANCE_HIGH = 5;
@@ -30,7 +30,7 @@ const IMPORTANCE_HIGH = 5;
 const VISIBILITY_PUBLIC = 1;
 
 /** Сколько дней вперёд планируются ежедневные чекпоинты. */
-export const CHECKPOINT_HORIZON_DAYS = 30;
+export const CHECKPOINT_HORIZON_DAYS = 14;
 /** Сколько будущих срабатываний планируется для ежемесячного лунного будильника. */
 export const ALARM_HORIZON_OCCURRENCES = 3;
 
@@ -84,6 +84,16 @@ export async function ensureChannels(labels = {}) {
   const alarmDescription =
     labels.alarmChannelDescription || 'Напоминания, привязанные к лунным суткам или конкретной дате.';
 
+  if (typeof plugin.deleteChannel === 'function') {
+    for (const legacyId of ['lunar_checkpoint', 'lunar_alarm']) {
+      try {
+        await plugin.deleteChannel({ id: legacyId });
+      } catch {
+        /* ignore */
+      }
+    }
+  }
+
   try {
     await plugin.createChannel({
       id: CHANNEL_CHECKPOINT,
@@ -93,8 +103,7 @@ export async function ensureChannels(labels = {}) {
       visibility: VISIBILITY_PUBLIC,
       lights: true,
       lightColor: '#EAB32E',
-      vibration: true,
-      sound: 'default'
+      vibration: true
     });
   } catch {
     /* ignore */
@@ -109,8 +118,7 @@ export async function ensureChannels(labels = {}) {
       visibility: VISIBILITY_PUBLIC,
       lights: true,
       lightColor: '#E65100',
-      vibration: true,
-      sound: 'default'
+      vibration: true
     });
   } catch {
     /* ignore */

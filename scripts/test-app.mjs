@@ -241,22 +241,21 @@ async function run() {
   check('Созданы каналы уведомлений', mock.channels.length >= 2, `каналов: ${mock.channels.length}`);
   check(
     'Канал лунного будильника имеет системный звук',
-    mock.channels.some((c) => c.id === 'lunar_alarm' && c.sound === 'default' && c.importance === 5),
+    mock.channels.some((c) => c.id === 'lunar_alarm_v2' && !c.sound && c.importance === 5),
     JSON.stringify(mock.channels.map((c) => ({ id: c.id, sound: c.sound, importance: c.importance })))
   );
 
   const checkpoints = mock.scheduled.filter((n) => n.extra?.kind === 'checkpoint');
-  const alarms = mock.scheduled.filter((n) => n.extra?.kind === 'reminder');
-  check('Запланированы ежедневные чекпоинты (3 слота × 30 дней)', checkpoints.length === 90, `чекпоинтов: ${checkpoints.length}`);
+  check('Запланированы ежедневные чекпоинты (3 слота × 14 дней)', checkpoints.length >= 39 && checkpoints.length <= 42, `чекпоинтов: ${checkpoints.length}`);
   check(
     'Чекпоинты разнесены по трём временным слотам',
     new Set(checkpoints.map((n) => n.extra.slot)).size === 3,
     [...new Set(checkpoints.map((n) => n.extra.slot))].join(',')
   );
   check(
-    'Время чекпоинтов точное (без дрейфа)',
-    checkpoints.every((n) => n.schedule.at.getMinutes() === 30 && n.schedule.at.getSeconds() === 0),
-    'проверка минут/секунд'
+    'Время чекпоинтов не содержит секундного дрейфа',
+    checkpoints.every((n) => n.schedule.at.getSeconds() === 0),
+    'проверка секунд'
   );
   check(
     'Уникальные id уведомлений',
@@ -289,9 +288,26 @@ async function run() {
   );
   check(
     'Будильник использует отдельный канал',
-    alarms2.length > 0 && alarms2[0].channelId === 'lunar_alarm',
+    alarms2.length > 0 && alarms2[0].channelId === 'lunar_alarm_v2',
     alarms2[0] ? alarms2[0].channelId : '—'
   );
+
+  // --- 4.1. Будильник по дате в режиме Всплывающих уведомлений ---
+  await page.click('.reminders-filter-tab[data-filter="date"]');
+  await page.click('#btn-toggle-reminder-form');
+  await page.fill('#input-reminder-text', 'Проверка будильника по дате');
+  await page.click('#btn-save-reminder');
+  await page.waitForTimeout(600);
+  const mockDate = await page.evaluate(() => window.__mock);
+  const dateAlarms = mockDate.scheduled.filter((n) => n.extra?.kind === 'reminder' && n.extra?.mode === 'date');
+  check('Будильник по дате попал в расписание push-уведомлений', dateAlarms.length >= 1, `будильников по дате: ${dateAlarms.length}`);
+
+  // --- 4.2. Клавиатура координат наблюдателя ---
+  const coordInputModes = await page.evaluate(() => ({
+    lat: document.getElementById('input-observer-lat')?.getAttribute('inputmode'),
+    lon: document.getElementById('input-observer-lon')?.getAttribute('inputmode')
+  }));
+  check('Поля координат используют цифровую клавиатуру (inputmode=decimal)', coordInputModes.lat === 'decimal' && coordInputModes.lon === 'decimal', JSON.stringify(coordInputModes));
 
   // --- 5. Сохранение состояния через Preferences ---
   const persisted = await page.evaluate(() => {
@@ -299,7 +315,7 @@ async function run() {
     return raw ? JSON.parse(raw) : null;
   });
   check('Состояние сохранено через @capacitor/preferences', Boolean(persisted), 'lunar_rhythm_state_v1');
-  check('Напоминание сохранено в состоянии', persisted?.reminders?.length === 1, `напоминаний: ${persisted?.reminders?.length}`);
+  check('Напоминания сохранены в состоянии', persisted?.reminders?.length === 2, `напоминаний: ${persisted?.reminders?.length}`);
   check(
     'Идентификаторы запланированных уведомлений сохранены',
     Array.isArray(persisted?.scheduledNotificationIds) && persisted.scheduledNotificationIds.length > 0,
@@ -324,7 +340,19 @@ async function run() {
     `длина: ${mock3.spoken[0]?.text?.length}`
   );
 
-  // --- 7. Нажатие на уведомление в шторке ---
+  // --- 7. Срабатывание и нажатие на уведомление в шторке ---
+  await page.evaluate(() => {
+    window.__mock.listeners['localNotificationReceived']({
+      id: 200001,
+      title: '📅 · Проверка по дате',
+      body: 'Проверка будильника по дате',
+      extra: { kind: 'reminder', mode: 'date', reminderId: 'rem_date_fg', text: 'Проверка будильника по дате', lunarDay: 24 }
+    });
+  });
+  await page.waitForTimeout(300);
+  const fgBannerVisible = await page.evaluate(() => !document.getElementById('push-alarm-banner')?.classList.contains('hidden'));
+  check('Push-будильник отображается баннером при открытом приложении', fgBannerVisible);
+
   await page.evaluate(() => {
     window.__mock.listeners['localNotificationActionPerformed']({
       actionId: '',

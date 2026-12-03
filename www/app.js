@@ -2689,6 +2689,42 @@ function getUILabels(dict = getActiveDictionary()) {
   };
 }
 
+let activePushBannerAlarm = null;
+let lastForegroundAlertKey = null;
+
+function showForegroundPushBanner(alarmInfo) {
+  const banner = document.getElementById('push-alarm-banner');
+  if (!banner || !alarmInfo) return;
+  activePushBannerAlarm = alarmInfo;
+  const titleEl = document.getElementById('push-alarm-banner-title');
+  const textEl = document.getElementById('push-alarm-banner-text');
+  const labels = getUILabels(getActiveDictionary());
+  if (titleEl) {
+    titleEl.textContent = alarmInfo.labelTag || alarmInfo.title || labels.alarm_ring_title || 'Будильник';
+  }
+  if (textEl) {
+    const cleanText = String(alarmInfo.text || '').trim();
+    textEl.textContent = cleanText;
+    textEl.classList.toggle('hidden', !cleanText);
+  }
+  banner.classList.remove('hidden');
+}
+
+function hideForegroundPushBanner() {
+  activePushBannerAlarm = null;
+  const banner = document.getElementById('push-alarm-banner');
+  if (banner) banner.classList.add('hidden');
+}
+
+function triggerForegroundPushFeedback(alarmInfo) {
+  if (!alarmInfo) return;
+  const key = `${alarmInfo.id || ''}:${alarmInfo.triggeredAt || ''}:${alarmInfo.labelTag || ''}`;
+  if (lastForegroundAlertKey === key) return;
+  lastForegroundAlertKey = key;
+  playAlarmRingBurst();
+  showForegroundPushBanner(alarmInfo);
+}
+
 function renderAlarmRingOverlay(dict = getActiveDictionary()) {
   const overlay = document.getElementById('alarm-ring-overlay');
   if (!overlay) return;
@@ -2699,6 +2735,7 @@ function renderAlarmRingOverlay(dict = getActiveDictionary()) {
     stopWebAlarmRing();
     return;
   }
+  hideForegroundPushBanner();
   const titleEl = document.getElementById('alarm-ring-title');
   const textEl = document.getElementById('alarm-ring-text');
   if (titleEl) {
@@ -5329,6 +5366,27 @@ function renderReminderCard(rem, labels, container, dict = getActiveDictionary()
             nextTriggerAt: res.triggerDate.getTime()
           };
         }
+        if (r.mode === 'date') {
+          const mins = typeof r.timeMinutes === 'number' ? r.timeMinutes : 540;
+          const hh = Math.floor(mins / 60);
+          const mm = mins % 60;
+          let target = new Date(now.getFullYear(), now.getMonth(), now.getDate(), hh, mm, 0, 0);
+          if (target.getTime() <= now.getTime()) {
+            if (target.getTime() > now.getTime() - 60000) {
+              target = new Date(now.getTime() + 3000);
+            } else {
+              target.setDate(target.getDate() + 1);
+            }
+          }
+          const summary = getCalendarDayLunarSummary(target, target);
+          return {
+            ...r,
+            enabled: true,
+            lunarDay: summary.activeLunarDay,
+            dateISO: toISODate(target),
+            nextTriggerAt: target.getTime()
+          };
+        }
       }
       return { ...r, enabled: nextEnabled };
     });
@@ -6891,9 +6949,36 @@ async function rescheduleNotifications() {
   await notifications.cancelAll(state.scheduledNotificationIds || []);
 
   const now = new Date();
-  const scheduled = [];
+  const checkpointItems = [];
+  const alarmItems = [];
 
-  // Daily checkpoints: a series of exact one-shot alarms for the next N days (fixed or By Sun).
+  // Reminder push alarms: scheduled independently of native loud alarm so missed/shorter alerts stay in shade.
+  if (state.notifications.alarmPushEnabled) {
+    enabledReminders.forEach((reminder, reminderIndex) => {
+      const occurrences = computeAlarmOccurrences(reminder);
+      const content = buildAlarmContent(reminder, dict);
+      occurrences.forEach((at, occurrenceIndex) => {
+        alarmItems.push({
+          id: notifications.alarmNotificationId(reminderIndex, occurrenceIndex),
+          title: content.title,
+          body: content.body,
+          channelId: notifications.CHANNEL_ALARM,
+          schedule: { at, allowWhileIdle: true },
+          extra: {
+            kind: 'reminder',
+            reminderId: reminder.id,
+            mode: reminder.originalMode || reminder.mode || 'lunar',
+            lightBody: reminder.originalLightBody || reminder.lightBody || '',
+            lunarDay: reminder.lunarDay,
+            text: reminder.text || '',
+            at: at.getTime()
+          }
+        });
+      });
+    });
+  }
+
+  // Daily checkpoints: a series of one-shot alarms for the next N days (without Doze allowWhileIdle contention).
   CHECKPOINT_SLOTS.forEach((slot, slotIndex) => {
     if (!state.notifications[`${slot}Enabled`]) return;
     const autoSolar = state.notifications[`${slot}AutoSolar`] !== false;
@@ -6926,44 +7011,20 @@ async function rescheduleNotifications() {
       if (at.getTime() <= now.getTime()) continue;
 
       const content = buildCheckpointContent(at, slot, dict, state);
-      scheduled.push({
+      checkpointItems.push({
         id: notifications.checkpointNotificationId(slotIndex, dayOffset),
         title: content.title,
         body: content.body,
         channelId: notifications.CHANNEL_CHECKPOINT,
-        schedule: { at, allowWhileIdle: true },
+        schedule: { at },
         extra: { kind: 'checkpoint', slot, at: at.getTime() }
       });
     }
   });
 
-  // Lunar/solar alarms: scheduled via LocalNotifications when native loud alarm is not taking over.
-  if (state.notifications.alarmPushEnabled && !useNativeLoud) {
-    enabledReminders.forEach((reminder, reminderIndex) => {
-      const occurrences = computeAlarmOccurrences(reminder);
-      const content = buildAlarmContent(reminder, dict);
-      occurrences.forEach((at, occurrenceIndex) => {
-        scheduled.push({
-          id: notifications.alarmNotificationId(reminderIndex, occurrenceIndex),
-          title: content.title,
-          body: content.body,
-          channelId: notifications.CHANNEL_ALARM,
-          schedule: { at, allowWhileIdle: true },
-          extra: {
-            kind: 'reminder',
-            reminderId: reminder.id,
-            mode: reminder.originalMode || reminder.mode || 'lunar',
-            lightBody: reminder.originalLightBody || reminder.lightBody || '',
-            lunarDay: reminder.lunarDay,
-            text: reminder.text || '',
-            at: at.getTime()
-          }
-        });
-      });
-    });
-  }
-
-  const scheduledIds = await notifications.schedule(scheduled);
+  const alarmScheduledIds = alarmItems.length ? await notifications.schedule(alarmItems) : [];
+  const checkpointScheduledIds = checkpointItems.length ? await notifications.schedule(checkpointItems) : [];
+  const scheduledIds = [...alarmScheduledIds, ...checkpointScheduledIds];
   await stateStore.saveState({ scheduledNotificationIds: scheduledIds });
 }
 
@@ -7274,6 +7335,7 @@ function bindEvents() {
     const dict = getActiveDictionary();
     const alarmInfo = appState.activeAlarm;
     stopWebAlarmRing();
+    hideForegroundPushBanner();
     await nativeAlarm.stopAlarm();
     appState.activeAlarm = null;
     appState.ringingAlarm = null;
@@ -7283,12 +7345,37 @@ function bindEvents() {
     await speakText(args.text, args.prefix);
   });
 
+  const pushBannerSpeakBtn = document.getElementById('btn-push-banner-speak');
+  if (pushBannerSpeakBtn) {
+    pushBannerSpeakBtn.addEventListener('click', async () => {
+      const alarmInfo = activePushBannerAlarm || appState.activeAlarm;
+      hideForegroundPushBanner();
+      stopWebAlarmRing();
+      await nativeAlarm.stopAlarm();
+      appState.activeAlarm = null;
+      appState.ringingAlarm = null;
+      await stateStore.saveState({ activeAlarm: null, ringingAlarm: null });
+      renderUI();
+      if (alarmInfo) {
+        const args = getReminderSpeakArgs(alarmInfo.text || '', alarmInfo, getActiveDictionary());
+        await speakText(args.text, args.prefix);
+      }
+    });
+  }
+  const pushBannerCloseBtn = document.getElementById('btn-push-banner-close');
+  if (pushBannerCloseBtn) {
+    pushBannerCloseBtn.addEventListener('click', () => {
+      hideForegroundPushBanner();
+    });
+  }
+
   // Loud Alarm Ring Overlay buttons: Speak / Snooze / Dismiss
   const ringSpeakBtn = document.getElementById('btn-alarm-ring-speak');
   if (ringSpeakBtn) {
     ringSpeakBtn.addEventListener('click', async () => {
       const alarmInfo = appState.ringingAlarm || appState.activeAlarm;
       stopWebAlarmRing();
+      hideForegroundPushBanner();
       await nativeAlarm.stopAlarm();
       appState.ringingAlarm = null;
       appState.activeAlarm = null;
@@ -7347,6 +7434,7 @@ function bindEvents() {
   if (ringDismissBtn) {
     ringDismissBtn.addEventListener('click', async () => {
       stopWebAlarmRing();
+      hideForegroundPushBanner();
       await nativeAlarm.stopAlarm();
       appState.ringingAlarm = null;
       appState.activeAlarm = null;
@@ -7483,11 +7571,18 @@ function bindEvents() {
     const text = input.value.trim();
     if (!text || !dayNoteTargetDate) return;
 
+    const now = new Date();
+    const isTodayNote = isSameCalendarDay(dayNoteTargetDate, now);
+    const nowMins = now.getHours() * 60 + now.getMinutes();
+    const noteMins = isTodayNote && nowMins >= 540 ? Math.min(23 * 60 + 59, nowMins + 1) : 540;
     const midday = new Date(
       dayNoteTargetDate.getFullYear(),
       dayNoteTargetDate.getMonth(),
       dayNoteTargetDate.getDate(),
-      9, 0, 0, 0
+      Math.floor(noteMins / 60),
+      noteMins % 60,
+      0,
+      0
     );
     const summary = getCalendarDayLunarSummary(dayNoteTargetDate, midday);
     const newRem = {
@@ -7495,7 +7590,7 @@ function bindEvents() {
       mode: 'date',
       lunarDay: summary.activeLunarDay,
       dateISO: toISODate(dayNoteTargetDate),
-      timeMinutes: 540,
+      timeMinutes: noteMins,
       color: 'none',
       text,
       repeatMonthly: false,
@@ -7546,8 +7641,13 @@ function bindEvents() {
     document.querySelectorAll('#reminder-color-row .color-swatch-btn').forEach(btn => {
       btn.classList.toggle('active', (btn.dataset.color || 'none') === 'none');
     });
+    const freshTodayIso = toISODate(new Date());
+    const calDateResetEl = document.getElementById('input-calendar-date');
+    const calPickerResetEl = document.getElementById('input-calendar-date-picker');
+    if (calDateResetEl) calDateResetEl.value = formatIsoToDisplayDate(freshTodayIso);
+    if (calPickerResetEl) calPickerResetEl.value = freshTodayIso;
     const calTimeEl = document.getElementById('input-calendar-time');
-    if (calTimeEl) calTimeEl.value = formatHMInput(new Date());
+    if (calTimeEl) calTimeEl.value = formatHMInput(new Date(Date.now() + 60000));
     document.getElementById('input-repeat-monthly').checked = false;
     const solarDailySlider = document.getElementById('input-solar-daily-slider');
     if (solarDailySlider) solarDailySlider.value = '4';
@@ -8056,7 +8156,7 @@ function bindEvents() {
   calInput.value = formatIsoToDisplayDate(todayIso);
   if (calPicker) calPicker.value = todayIso;
   if (calTimeInput) {
-    calTimeInput.value = formatHMInput(new Date());
+    calTimeInput.value = formatHMInput(new Date(Date.now() + 60000));
     calTimeInput.addEventListener('change', updateCalendarDateCalcPreview);
   }
 
@@ -8066,6 +8166,15 @@ function bindEvents() {
     if (directIso) {
       e.target.value = formatIsoToDisplayDate(directIso);
       if (calPicker) calPicker.value = directIso;
+      updateCalendarDateCalcPreview();
+      return;
+    }
+
+    if (/[./-]/.test(rawVal)) {
+      const cleaned = rawVal.replace(/[^\d./-]/g, '').slice(0, 10);
+      if (e.target.value !== cleaned) e.target.value = cleaned;
+      const parsedIso = parseDisplayOrIsoDate(cleaned);
+      if (calPicker) calPicker.value = parsedIso || '';
       updateCalendarDateCalcPreview();
       return;
     }
@@ -8235,7 +8344,11 @@ function bindEvents() {
       const [hh, mm] = timeVal.split(':').map(Number);
       const dateStr = parsedIso;
       const parsed = parseBirthDateString(dateStr) || new Date();
-      const targetAt = new Date(parsed.getFullYear(), parsed.getMonth(), parsed.getDate(), hh || 0, mm || 0, 0, 0);
+      let targetAt = new Date(parsed.getFullYear(), parsed.getMonth(), parsed.getDate(), hh || 0, mm || 0, 0, 0);
+      const nowMs = Date.now();
+      if (targetAt.getTime() <= nowMs && targetAt.getTime() > nowMs - 60000) {
+        targetAt = new Date(nowMs + 3000);
+      }
       const summary = getCalendarDayLunarSummary(parsed, targetAt);
       savedRem = {
         id: existingRem ? existingRem.id : `rem_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
@@ -8902,6 +9015,30 @@ async function syncNativeAlarmActions() {
   }
 }
 
+let foregroundAlarmPollTimer = null;
+
+async function checkForegroundAlarms() {
+  try {
+    const fired = await syncAlarmState();
+    if (!fired) return;
+    renderUI();
+    await rescheduleNotifications();
+    if (appState.notifications.alarmPushEnabled && !appState.ringingAlarm && appState.activeAlarm) {
+      triggerForegroundPushFeedback(appState.activeAlarm);
+    }
+  } catch {
+    /* ignore */
+  }
+}
+
+function startForegroundAlarmPolling() {
+  if (foregroundAlarmPollTimer) return;
+  foregroundAlarmPollTimer = setInterval(() => {
+    if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+    void checkForegroundAlarms();
+  }, 10000);
+}
+
 function registerNotificationHandlers() {
   notifications.onNotificationTapped(async ({ extra }) => {
     const kind = extra?.kind || 'checkpoint';
@@ -8911,6 +9048,7 @@ function registerNotificationHandlers() {
       const text = extra.text || appState.activeAlarm?.text || '';
 
       // Будильник считается обработанным — индикатор 🔔 снимается.
+      hideForegroundPushBanner();
       if (appState.activeAlarm || appState.ringingAlarm) {
         stopWebAlarmRing();
         appState.activeAlarm = null;
@@ -8924,6 +9062,33 @@ function registerNotificationHandlers() {
     }
 
     await speakText(buildBriefingSpeechText());
+  });
+
+  notifications.onNotificationReceived(async ({ title, body, extra }) => {
+    const kind = extra?.kind || 'checkpoint';
+    if (kind !== 'reminder') return;
+
+    const fired = await syncAlarmState();
+    if (!appState.activeAlarm) {
+      const fallbackAlarm = {
+        id: extra?.reminderId || `push_${Date.now()}`,
+        text: String(extra?.text || body || '').trim(),
+        mode: extra?.mode || 'lunar',
+        lightBody: extra?.lightBody || null,
+        lunarDay: extra?.lunarDay || 1,
+        labelTag: title || '',
+        triggeredAt: Date.now()
+      };
+      appState.activeAlarm = fallbackAlarm;
+      await stateStore.saveState({ activeAlarm: fallbackAlarm });
+    }
+    renderUI();
+    if (fired) {
+      await rescheduleNotifications();
+    }
+    if (appState.notifications.alarmPushEnabled && !appState.ringingAlarm && appState.activeAlarm) {
+      triggerForegroundPushFeedback(appState.activeAlarm);
+    }
   });
 }
 
@@ -8993,8 +9158,9 @@ async function init() {
   // Предупреждение о запрете точных alarm'ов (Android 12+).
   await renderExactAlarmPanel();
 
-  // Возврат в приложение из фона.
+  // Возврат в приложение из фона и проверка срабатываний в foreground.
   registerAppLifecycle();
+  startForegroundAlarmPolling();
 
   // Прогрев нативного движка озвучки, чтобы первая речь началась сразу.
   void speech.warmUp(dict.meta?.lang || 'ru-RU');
