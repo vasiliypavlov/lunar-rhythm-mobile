@@ -220,6 +220,20 @@ async function run() {
   const illum = await page.textContent('#hero-illumination');
   check('Освещённость Луны рассчитана', /^\d+\.\d\s?%$/.test((illum || '').trim()), `"${illum}"`);
 
+  const skyLabel = await page.textContent('.today-sky-backdrop .today-inline-label');
+  const skyMeta = await page.textContent('.today-sky-backdrop .today-sky-meta');
+  const skyText = await page.textContent('.today-sky-backdrop');
+  check(
+    'Отображается заголовок композитного фона неба (Главные акценты)',
+    Boolean(skyLabel && skyLabel.includes('Главные акценты') && skyMeta && skyMeta.includes('Солнце') && skyMeta.includes('Луна')),
+    `label="${(skyLabel || '').trim()}" meta="${(skyMeta || '').trim()}"`
+  );
+  check(
+    'Карточка «Сегодня» содержит описание фона неба (12+12+4×4+угол)',
+    Boolean(skyText && skyText.trim().length > 60),
+    `длина: ${(skyText || '').trim().length}`
+  );
+
   // --- 2. Процедурная отрисовка Луны ---
   const moonPixels = await page.evaluate(() => {
     const canvas = document.getElementById('moon-canvas');
@@ -338,6 +352,11 @@ async function run() {
     'Текст озвучки непустой',
     typeof mock3.spoken[0]?.text === 'string' && mock3.spoken[0].text.length > 10,
     `длина: ${mock3.spoken[0]?.text?.length}`
+  );
+  check(
+    'Озвучка включает фон неба (Солнце и Луна)',
+    typeof mock3.spoken[0]?.text === 'string' && mock3.spoken[0].text.includes('Солнце') && mock3.spoken[0].text.includes('Луна'),
+    mock3.spoken[0]?.text?.slice(0, 120) || '—'
   );
 
   // --- 7. Срабатывание и нажатие на уведомление в шторке ---
