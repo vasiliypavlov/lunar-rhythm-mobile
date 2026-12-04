@@ -1,251 +1,105 @@
-# Ритм Дня / Lunar Rhythm Navigator — Mobile (Android, Capacitor)
+# 🌙 Ритм Дня / Lunar Rhythm Navigator — Android
 
-**Нативное Android-приложение** на базе **Capacitor 6**, портированное из Chrome-расширения
-[`lunar-rhythm-ext`](https://github.com/vasiliypavlov/lunar-rhythm-ext).
+**Автономный лунно-солнечный компас, персональный навигатор энергии и астрономический будильник для Android без серверов, подписок и эзотерического шума.**
 
-Автономный астрономический лунный календарь, персональный 4-фазный навигатор ритмов,
-лунный будильник с push-уведомлениями в шторке Android, нативная озвучка сводок (TTS)
-и система подключаемых JSON-словарей — всё работает **полностью офлайн и без серверов**.
+Он сам считает реальное положение Луны и Солнца прямо у вас в телефоне — даже в режиме полёта посреди тайги — и подсказывает, когда жать на газ, а когда спокойно закрывать хвосты и высыпаться.
 
 <p align="center">
-  <img src="docs/mobile-today.png" alt="Сегодня" width="180" />
-  <img src="docs/mobile-reminders.png" alt="Напоминания" width="180" />
-  <img src="docs/mobile-settings.png" alt="Настройки" width="180" />
+  <img src="docs/mobile-today.png" alt="Экран «Сегодня»" width="210" />
+  <img src="docs/mobile-reminders.png" alt="Астрономический будильник" width="210" />
+  <img src="docs/mobile-settings.png" alt="Настройки и координаты" width="210" />
 </p>
 
-> **📘 Руководство по астрономии и модели ритмов:** Подробный разбор физики лунных фаз, расчётов восхода/захода, лунных суток и практической работы с приложением — в [lunar_rhythm_navigator.md](lunar_rhythm_navigator.md).
+---
+
+## Зачем это всё?
+
+Откройте любой популярный календарь фаз Луны в магазине приложений — и через тридцать секунд вы окажетесь под завалом рекламы, платных подписок и туманных фраз в духе «сегодня Вселенная ждёт от вас решительности». При этом простая задача — посмотреть точные лунные сутки, узнать время завтрашнего золотого часа или поставить будильник на новолуние — почему-то требует интернета, регистрации и отправки ваших данных на чужой сервер.
+
+**«Ритм Дня» родился из желания иметь в кармане честный прибор, а не очередную ленту предсказаний.**
+
+Никаких аккаунтов, аналитики и облачных баз. Внутри работает классическая небесная механика Жана Меёса (*Astronomical Algorithms*) и орбитальные ряды Пола Шлитера на чистом JavaScript. Без даты рождения приложение служит точным карманным альманахом Луны и Солнца. Добавите дату рождения — оно привяжет вашу личную точку отсчёта к 29,5-дневному циклу и годовому Соляру, переводя сухую геометрию аспектов на понятный язык сна, концентрации и темпа дня.
 
 ---
 
-## Что перенесено из расширения без изменений
+## Что под капотом
 
-| Компонент | Файл | Состояние |
-|---|---|---|
-| Математическое ядро (алгоритмы Meeus / Schlyter, фазы, аспекты, сырые данные) | `www/astro_engine.js` | **байт-в-байт идентичен** оригиналу |
-| Базовый словарь + 5 встроенных языков | `www/dictionary_default.js` | **байт-в-байт идентичен** |
-| Словари `ru`, `en`, `es`, `de`, `fr` | `www/dict_*.js` | **байт-в-байт идентичны** (5 × 615 строк) |
-| Процедурная отрисовка Луны (Canvas, попиксельный расчёт терминатора) | `www/app.js` → `renderMoonCanvas()` | сохранена |
-| Генератор промптов для внешней ИИ-модели | `www/app.js` → `buildExternalAIPrompt()` | сохранён |
-| Экспорт Raw Data (JSON) | `www/app.js` → `computeRawDiagnosticData()` | сохранён |
-| Кастомные JSON-темы (загрузка / скачивание шаблона / deep merge) | `www/app.js` | сохранена |
-
-Проверить, что ядро не менялось:
-
-```bash
-for f in astro_engine.js dictionary_default.js dict_ru.js dict_en.js dict_es.js dict_de.js dict_fr.js; do
-  diff -q "www/$f" "../lunar-rhythm-ext/$f" && echo "OK  $f"
-done
-```
+* 🌑 **Двойной небесный компас (Луна + Солнце).** Попиксельная отрисовка реального терминатора Луны на Canvas, возраст до десятых, восход, кульминация и закат с учётом ваших координат, длина светового дня и 24-часовая шкала освещённости. Тапните по любой точке световой шкалы — и будильник сам поймает нужную высоту светила в ближайшие сутки.
+* 🗓 **Календарь на ладони.** Листайте дни лентой или переключайтесь на месячную сетку со свайпами влево и вправо: каждый день сразу показывает лунные сутки, цветную полосу ритма и метки ваших событий.
+* 🧭 **Личный ритм и Колесо года.** Задайте дату рождения (и по желанию время), чтобы видеть свои 4 фазы (*Разгон → Пик → Спад → Минимум*), гармоничные и напряжённые аспекты дня, а также личный солнечный ритм (Соляр) поверх сезонного Колеса года.
+* ⏰ **Будильник по реальному небу, а не только по часам.** Четыре режима срабатывания:
+  * **По лунным суткам (`1–30`)** — плавный ползунок выбирает время прямо внутри реальных границ лунных суток, с повтором каждый лунный месяц.
+  * **По суточным фазам Солнца** — 10 событий от астрономической ночи и утреннего синего часа до золотого часа, полдня и заката именно на вашей широте.
+  * **По эклиптической долготе (`0°–360°`)** — срабатывание в нужный градус солнечного года.
+  * **По календарной дате** — обычные напоминания с цветовыми тегами и экспортом/импортом `.ics` (iCalendar) и `.json`.
+* 🔔 **Громкий будильник поверх блокировки.** Нативный Java-плагин `LunarAlarm` (`AlarmManager.setAlarmClock()`) будит системным аудиопотоком будильника, открывает полноэкранную карточку даже на заблокированном экране и умеет откладываться на 10 минут. А ежедневные сводки планируются серией точных срабатываний без «уплывания» времени.
+* 🎙 **Голосовой брифинг и AI-промпт в один тап.** Нажмите иконку динамика — приложение мягко проиграет сигнал (`C5 + E5`) и прочитает сводку голосом через нативный TTS движок Android. Нажмите кнопку копирования — заберёте в буфер плотный структурированный промпт со всеми координатами и аспектами для любой нейросети.
+* 🎨 **5 языков, 4 темы и подключаемые JSON-словари.** Русский, английский, немецкий, французский и испанский уже внутри. Можно масштабировать шрифт, подгружать собственные словари или одним переключателем добавить вкладку **«Огородник»** для посевных работ.
 
 ---
 
-## Что изменено под Android
+## Быстрый старт
 
-### Вёрстка (`www/styles.css`, `www/index.html`)
-* Убраны фиксированные `width: 400px; height: 600px` — теперь резиновая колонка
-  `width: 100%; min-height: 100dvh; max-width: 540px; margin: 0 auto;`.
-* Поддержка системных отступов: `env(safe-area-inset-top)` для шапки,
-  `env(safe-area-inset-bottom)` для нижней навигационной панели
-  (в `index.html` добавлен `viewport-fit=cover`).
-* Все интерактивные элементы (кнопки, вкладки, поля ввода, переключатели) увеличены
-  до **минимум 44 px** — комфортно для пальца на сенсорном экране.
-* Добавлен `viewport-fit=cover`, `theme-color`, `manifest.webmanifest` (PWA-режим).
+Весь проект собирается в готовый Android `.apk` двумя способами — выбирайте тот, что удобнее.
 
-### Хранение (`www/platform/storage.js`)
-`chrome.storage.local` → **`@capacitor/preferences`** (SharedPreferences на Android),
-с прозрачным фолбэком на `localStorage` для предпросмотра в браузере.
-Состояние (настройки, дата/время рождения, активный словарь, список напоминаний)
-хранится единым JSON-объектом — запись атомарна.
+### Вариант 1: Автосборка в GitHub Actions (самый лёгкий)
 
-### Уведомления (`www/platform/notifications.js`)
-`chrome.alarms` + `chrome.notifications` + Service Worker → **`@capacitor/local-notifications`** (AlarmManager).
+Никаких Android Studio и локальных SDK — всё уже настроено в `.github/workflows/build-apk.yml`:
 
-* Разрешение запрашивается **при старте приложения** и **при каждом изменении настроек**
-  (`LocalNotifications.requestPermissions()`).
-* Планируются: ежедневные чекпоинты **Утро / День / Вечер** и **лунные будильники**
-  (номер лунных суток `1..30` с ежемесячным повтором, а также конкретные календарные даты).
-* Создаются два канала Android 8+ с системным звуком:
-  `lunar_checkpoint` (ежедневные сводки) и `lunar_alarm` (лунный будильник).
-* Уведомление приходит в шторку Android с заголовком и текстом сводки/напоминания
-  и звучит системным звуком уведомления.
-* **Точное время без дрейфа.** В Android `setRepeating` считает период как
-  «дата первого срабатывания минус сейчас», из-за чего ежедневный будильник
-  постепенно смещается. Поэтому на каждый чекпоинт планируется серия одноразовых
-  alarm'ов с точным временем на 30 дней вперёд, а серия пересобирается при каждом
-  запуске и возврате в приложение.
-* Если Android запрещает точные alarm'ы (Android 12+), в настройках появляется
-  кнопка перехода в системный экран разрешения.
+1. Запушьте код в свой репозиторий на GitHub (ветка `main` или `master`, либо запустите вручную через **Actions → Build APK → Run workflow**).
+2. Подождите 3–5 минут до зелёной галочки.
+3. В самом низу страницы запуска откройте блок **Artifacts** и скачайте **`lunar-rhythm-mobile-debug-apk`** (`app-debug.apk`) — этот файл подписан отладочным ключом и сразу ставится на телефон.
 
-### Поведение при срабатывании и тапе
-* Сработавший лунный будильник активирует индикатор **🔔 в левом нижнем углу шапки**
-  (как в расширении). Состояние сверяется при запуске и при возврате в приложение
-  (`@capacitor/app`, событие `appStateChange`).
-* **Тап по уведомлению в шторке** (`localNotificationActionPerformed`) открывает
-  приложение и **автоматически запускает озвучку**: для будильника — текст напоминания,
-  для чекпоинта — сводку ритма (ровно как в расширении).
+> Нужен подписанный release APK? Добавьте в секреты репозитория (`Settings → Secrets and variables → Actions`) четыре значения: `KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS` и `KEY_PASSWORD` — workflow сам выровняет и подпишет релизный пакет через `zipalign` и `apksigner`.
 
-### Озвучка (`www/platform/speech.js`)
-* Основной движок — нативный **`@capacitor-community/text-to-speech`**:
-  `TextToSpeech.speak({ text, lang: dict.meta.lang, rate: 1.0 })`.
-  В Android WebView стандартный `window.speechSynthesis` часто не видит голоса —
-  поэтому нативный TTS стоит первым.
-* `window.speechSynthesis` остаётся **запасным вариантом** (предпросмотр в браузере,
-  либо если нативный движок не поддерживает язык словаря).
-* Язык подбирается автоматически по `meta.lang` активного словаря.
-* **Мягкий навигационный джингл** (Web Audio API, C5 + E5) сохранён и играет
-  перед началом речи.
+### Вариант 2: Локальная сборка (Android Studio или терминал)
 
----
-
-## Сборка .apk через GitHub Actions (самый простой способ)
-
-Workflow уже лежит в репозитории: **`.github/workflows/build-apk.yml`**.
-
-1. Запушьте изменения в репозиторий на GitHub (ветка `main` или `master`).
-   Workflow запустится автоматически (также доступен ручной запуск:
-   вкладка **Actions** → **Build APK** → **Run workflow**).
-2. Откройте вкладку **Actions** в репозитории и выберите последний запуск
-   **«Сборка .apk (Android)»**.
-3. Дождитесь зелёной галочки (обычно 3–6 минут).
-4. Внизу страницы запуска найдите раздел **Artifacts** и скачайте:
-   * `lunar-rhythm-mobile-debug-apk` → **`app-debug.apk`** — подписан отладочным
-     ключом, ставится на телефон сразу;
-   * `lunar-rhythm-mobile-release-unsigned-apk` → **`app-release-unsigned.apk`** —
-     без подписи, нужен свой ключ (см. ниже).
-5. Скачанный `.apk` положите на телефон и установите. Если Android спросит
-   разрешение на установку из неизвестных источников — разрешите его для того
-   приложения, из которого открываете файл.
-
-### Что делает workflow
-`npm ci` → `npx cap add android` → `node scripts/prepare-android.mjs`
-(разрешения в `AndroidManifest.xml` + иконки) → `npx cap sync android` →
-`./gradlew assembleDebug` и `assembleRelease` → загрузка `.apk` в **Artifacts**.
-
-Workflow сам добавляет в `AndroidManifest.xml` разрешения:
-`SCHEDULE_EXACT_ALARM`, `USE_EXACT_ALARM`, `POST_NOTIFICATIONS`,
-`RECEIVE_BOOT_COMPLETED`, `VIBRATE`, `WAKE_LOCK`.
-
-### Подпись release-сборки своим ключом
-
-```bash
-keytool -genkey -v -keystore my-release.keystore -alias lunar \
-        -keyalg RSA -keysize 2048 -validity 10000
-
-# в android/app/build.gradle внутри buildTypes { release { ... } }:
-#   signingConfig signingConfigs.release
-# и создать signingConfigs.release с storeFile / storePassword / keyAlias / keyPassword
-```
-
----
-
-## Локальная сборка через Android Studio
-
-1. Установите [Android Studio](https://developer.android.com/studio) (Lighthouse или новее)
-   и **JDK 17** (Android Studio поставляет свой).
-2. Клонируйте репозиторий и перейдите в папку проекта:
-   ```bash
-   git clone https://github.com/vasiliypavlov/lunar-rhythm-mobile.git
-   cd lunar-rhythm-mobile
-   ```
-3. Установите зависимости и создайте Android-проект:
-   ```bash
-   npm install
-   npx cap add android          # только если папки android/ ещё нет
-   node scripts/prepare-android.mjs
-   npx cap sync android
-   ```
-4. Откройте папку проекта в Android Studio: **File → Open… → `lunar-rhythm-mobile/android`**.
-   Дождитесь синхронизации Gradle.
-5. Подключите телефон (включите «Отладка по USB») или запустите на эмуляторе,
-   либо соберите APK: **Build → Build Bundle(s) / APK(s) → Build APK(s)**.
-   Готовый файл:
-   `android/app/build/outputs/apk/debug/app-debug.apk`.
-
-### Сборка из командной строки (без Android Studio)
+Понадобятся **Node.js ≥ 18**, **JDK 17** и Android SDK (проще всего поставить вместе с [Android Studio](https://developer.android.com/studio)):
 
 ```bash
 npm install
-npx cap add android
+npx cap add android            # создаст папку android/, если её ещё нет
 node scripts/prepare-android.mjs
 npx cap sync android
+```
+
+Дальше либо откройте папку `android/` в Android Studio (**Build → Build APK(s)**), либо соберите прямо из консоли:
+
+```bash
 cd android && ./gradlew assembleDebug
-# → android/app/build/outputs/apk/debug/app-debug.apk
+# Готовый файл: android/app/build/outputs/apk/debug/app-debug.apk
 ```
 
-Требуются JDK 17 и Android SDK (переменные `JAVA_HOME` и `ANDROID_HOME`).
+### Вариант 3: Быстрый предпросмотр в браузере (без Android)
 
----
-
-## Предпросмотр в браузере (без Android)
+Хотите покрутить интерфейс на ноутбуке? В обычном браузере нативные плагины мягко переключаются на `localStorage` и `window.speechSynthesis`:
 
 ```bash
-npx serve www      # или любой статический сервер
+npm run check:js   # проверка синтаксиса и импортов всех ES-модулей
+npx serve www      # запуск локально в браузере
 ```
 
-В браузере нативные плагины недоступны, поэтому приложение автоматически
-переключается на `localStorage` и `window.speechSynthesis` — весь контент
-и математика работают как обычно.
+Для автопроверки мобильной вёрстки, Canvas-рендера Луны и расписания уведомлений есть интеграционный прогон на headless Chromium: `node scripts/test-app.mjs`.
 
 ---
 
-## Структура проекта
+## Архитектура и стек
 
-```
-lunar-rhythm-mobile/
-├── .github/workflows/build-apk.yml   # автосборка .apk в GitHub Actions
-├── capacitor.config.json             # appId / appName / webDir / иконка уведомления
-├── package.json                      # зависимости Capacitor и плагинов
-├── scripts/
-│   ├── prepare-android.mjs           # разрешения в AndroidManifest.xml + иконки
-│   └── test-app.mjs                  # интеграционный тест (headless Chromium)
-├── www/                              # webDir — исходники веб-приложения
-│   ├── index.html
-│   ├── styles.css
-│   ├── app.js                        # логика приложения
-│   ├── astro_engine.js               # ← ядро (не изменялось)
-│   ├── dictionary_default.js         # ← не изменялось
-│   ├── dict_ru.js  dict_en.js        # ← не изменялись
-│   ├── dict_es.js  dict_de.js        # ← не изменялись
-│   ├── dict_fr.js                    # ← не изменялся
-│   ├── manifest.webmanifest
-│   ├── icons/
-│   └── platform/
-│       ├── capacitor.js              # адаптер над нативным мостом Capacitor
-│       ├── storage.js                # @capacitor/preferences + localStorage
-│       ├── notifications.js          # @capacitor/local-notifications
-│       └── speech.js                 # @capacitor-community/text-to-speech
-├── docs/                             # скриншоты расширения
-└── android/                          # генерируется автоматически (в репозиторий не коммитится)
-```
+* **Общее ядро с браузерной версией.** Математический движок `www/astro_engine.js` и все словари (`www/dict_*.js`, `www/dictionary_default.js`, `www/dict_gardener.js`) перенесены сюда байт-в-байт из Chrome-расширения [`lunar-rhythm-ext`](https://github.com/vasiliypavlov/lunar-rhythm-ext).
+* **Интерфейс без тяжёлых фреймворков.** Чистые ES-модули (`www/app.js`) + адаптивный CSS с `viewport-fit=cover`, безопасными отступами `safe-area-inset` и touch-зонами от `44px`.
+* **Нативный мост на Capacitor 6 (`www/platform/`):**
+  * `storage.js` — атомарный JSON в `@capacitor/preferences` (Android `SharedPreferences`).
+  * `notifications.js` — `@capacitor/local-notifications` с двумя каналами уведомлений Android 8+ и точным перепланированием без дрейфа.
+  * `nativeAlarm.js` — JS-обёртка над кастомным Java-плагином **`LunarAlarm`** (код и иконки разных плотностей автоматически добавляются скриптом `scripts/prepare-android.mjs`).
+  * `speech.js` — нативный `@capacitor-community/text-to-speech` в приоритете + `window.speechSynthesis` в запасе.
+  * `@capacitor/filesystem` и `@capacitor/share` — сохранение и отправка бэкапов `.ics` на любом Android.
+
+> Подробное руководство по астрономическим формулам, физике лунных фаз, задержке восходов и работе со словарями — в файле [lunar_rhythm_navigator.md](lunar_rhythm_navigator.md) и схемах в папке `docs/`.
 
 ---
 
-## Проверка изменений
+## Присоединяйтесь
 
-```bash
-# синтаксис всех JS-модулей
-npm run check:js
+Если приложение помогает вам ловить свой ритм дня, но вы заметили неточность расчётов на вашей широте, странное поведение будильника на конкретной прошивке Android или хотите добавить новый язык / тематический JSON-словарь — смело открывайте Issue или присылайте Pull Request.
 
-# интеграционный тест в headless-браузере с моком нативного моста
-node scripts/test-app.mjs
-```
-
----
-
-## Разрешения Android
-
-| Разрешение | Зачем |
-|---|---|
-| `POST_NOTIFICATIONS` | показ уведомлений в шторке (Android 13+) |
-| `SCHEDULE_EXACT_ALARM` / `USE_EXACT_ALARM` | точные alarm'ы для чекпоинтов и будильников (Android 12+) |
-| `RECEIVE_BOOT_COMPLETED` | восстановление будильников после перезагрузки |
-| `VIBRATE`, `WAKE_LOCK` | вибрация и корректная работа в режиме Doze |
-| `INTERNET` | добавляется шаблоном Capacitor (сам приложение сеть не использует) |
-
----
-
-## License / Лицензия
-
-This project is licensed under the **GNU General Public License v3.0 (GPL-3.0)** — see the [LICENSE](LICENSE) file for details. Any derivative works or modified distributions must also be released under the same GPL-3.0 license.
-
-Проект распространяется под лицензией **GNU General Public License v3.0 (GPL-3.0)** — подробности в файле [LICENSE](LICENSE). Любые производные работы и модификации также должны распространяться с открытым исходным кодом под лицензией GPL-3.0.
+Проект распространяется под свободной лицензией **GNU General Public License v3.0 (GPL-3.0)** — подробности в файле [LICENSE](LICENSE). Любые производные работы также остаются открытыми под GPL-3.0.
