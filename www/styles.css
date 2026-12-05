@@ -153,7 +153,7 @@ body {
   line-height: 1;
   user-select: none;
   min-width: 0;
-  flex: 0 1 auto;
+  flex: 1 1 auto;
   white-space: nowrap;
   overflow: hidden;
 }
@@ -190,6 +190,7 @@ body {
   line-height: 1;
   letter-spacing: -0.01em;
   white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .hero-top-right-controls {
@@ -432,19 +433,21 @@ body {
   opacity: 0.94;
   cursor: default;
   white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .hero-personal-trend {
   display: inline-flex;
   align-items: center;
-  justify-content: flex-end;
+  justify-content: flex-start;
   gap: 5px;
-  margin-left: 2px;
+  margin-left: 4px;
   color: #ffffff;
   line-height: 1;
   user-select: none;
   opacity: 0.96;
   cursor: default;
+  flex: 0 1 auto;
   min-width: 0;
 }
 
@@ -1767,6 +1770,18 @@ body {
   border-color: var(--border-hairline);
 }
 
+.btn-clear-icon {
+  flex: 0 0 44px;
+  width: 44px;
+  min-width: 44px;
+  height: 44px;
+  min-height: 44px;
+  padding: 0;
+  font-size: calc(18px * var(--font-scale));
+  font-weight: 500;
+  line-height: 1;
+}
+
 .btn-ghost-compact:hover,
 .btn-secondary-compact:hover {
   border-color: var(--border-strong);
@@ -2451,6 +2466,10 @@ body {
   gap: 8px;
 }
 
+.birth-row {
+  gap: 6px;
+}
+
 .coord-input {
   flex: 1 1 0;
   min-width: 0;
@@ -2470,12 +2489,13 @@ body {
 
 .birth-date-input {
   width: 100%;
-  padding-right: 32px;
+  padding-left: 8px;
+  padding-right: 28px;
 }
 
 .birth-date-picker-btn {
   position: absolute;
-  right: 4px;
+  right: 3px;
   top: 50%;
   transform: translateY(-50%);
   width: 24px;
@@ -2498,7 +2518,7 @@ body {
 
 .birth-date-native-picker {
   position: absolute;
-  right: 4px;
+  right: 3px;
   top: 50%;
   transform: translateY(-50%);
   width: 24px;
@@ -2522,8 +2542,15 @@ body {
 }
 
 .birth-time-input {
-  flex: 0 0 100px;
-  width: 100px;
+  flex: 0 0 88px;
+  width: 88px;
+  padding-left: 6px;
+  padding-right: 6px;
+}
+
+:root[data-font-size="xlarge"] .birth-time-input {
+  flex: 0 0 94px;
+  width: 94px;
 }
 
 .profile-summary {

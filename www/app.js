@@ -321,7 +321,8 @@ let copyPromptResetTimer = null;
 let copyRawResetTimer = null;
 
 // Persistent LRU cache for fixed 21:00 daily lunar + personal summaries
-const DAY_CACHE_STORAGE_KEY = 'lunar_rhythm_day_cache_v1';
+const DAY_CACHE_STORAGE_KEY = 'lunar_rhythm_day_cache_v2';
+const LEGACY_DAY_CACHE_STORAGE_KEY = 'lunar_rhythm_day_cache_v1';
 const DAY_CACHE_MAX_ENTRIES = 120;
 let daySummaryCache = new Map();
 let dayCacheSaveTimer = null;
@@ -330,6 +331,9 @@ let lunarOptionsBuiltForLang = null;
 
 async function loadDaySummaryCache() {
   try {
+    if (typeof localStorage !== 'undefined') {
+      localStorage.removeItem(LEGACY_DAY_CACHE_STORAGE_KEY);
+    }
     const str = typeof localStorage !== 'undefined' ? localStorage.getItem(DAY_CACHE_STORAGE_KEY) : null;
     const raw = str ? JSON.parse(str) : null;
     if (raw && Array.isArray(raw.entries)) {
@@ -364,7 +368,7 @@ function getTimelineCacheKey(dateObj, effBirthDate) {
   const lonStr = Number(obs.lonDeg || 0).toFixed(3);
   const bDate = effBirthDate || '';
   const bTime = effBirthDate ? (appState.birthTime || '') : '';
-  return `v2|${latStr}|${lonStr}|${bDate}|${bTime}|${toISODate(dateObj)}`;
+  return `v3|${latStr}|${lonStr}|${bDate}|${bTime}|${toISODate(dateObj)}`;
 }
 
 function getCachedTimelineDayData(cellDate, effBirthDate) {
@@ -3167,6 +3171,17 @@ function updateStaticUILabels(dict) {
   const birthTimeEl = document.getElementById('input-birth-time');
   birthTimeEl.setAttribute('aria-label', labels.label_birth_time);
   birthTimeEl.title = labels.title_birth_time;
+  const clearLabel = labels.btn_clear || 'Очистить';
+  const clearBirthBtn = document.getElementById('btn-clear-birth');
+  if (clearBirthBtn) {
+    clearBirthBtn.title = clearLabel;
+    clearBirthBtn.setAttribute('aria-label', clearLabel);
+  }
+  const clearCoordsBtn = document.getElementById('btn-clear-coords');
+  if (clearCoordsBtn) {
+    clearCoordsBtn.title = clearLabel;
+    clearCoordsBtn.setAttribute('aria-label', clearLabel);
+  }
   const latInputEl = document.getElementById('input-observer-lat');
   if (latInputEl) {
     latInputEl.setAttribute('aria-label', labels.label_observer_lat || 'Latitude');
@@ -3838,7 +3853,7 @@ function getLunarPersonalPhaseProgress(personal) {
   return Math.max(0, Math.min(1, (pp - 18.5) / 7.3));
 }
 
-function renderPersonalSpeedometer(el, phaseKey, progressInPhase, labels, tooltip) {
+function renderPersonalSpeedometer(el, phaseKey, progressInPhase, labels, tooltip, roleShortTitle = '') {
   const segIdx = Math.max(0, SPEEDOMETER_ORDER.indexOf(phaseKey));
   const prog = Math.max(0, Math.min(1, Number.isFinite(progressInPhase) ? progressInPhase : 0.5));
   const cx = 17;
@@ -3859,15 +3874,16 @@ function renderPersonalSpeedometer(el, phaseKey, progressInPhase, labels, toolti
   const nx = (cx + rNeedle * Math.cos(theta)).toFixed(2);
   const ny = (cy - rNeedle * Math.sin(theta)).toFixed(2);
   const wordKey = SPEEDOMETER_WORD_KEYS[phaseKey] || 'speedometer_rise';
+  const phaseWord = labels[wordKey] || '';
   const wordSpan = document.createElement('span');
   wordSpan.className = 'hero-personal-phase-word';
-  wordSpan.textContent = labels[wordKey] || '';
+  wordSpan.textContent = [phaseWord, roleShortTitle].filter(Boolean).join(' · ');
   el.innerHTML = '';
-  el.appendChild(wordSpan);
   el.insertAdjacentHTML(
     'beforeend',
     `<svg class="hero-speedometer-svg" viewBox="0 0 34 20" aria-hidden="true">${segs}<line x1="${cx}" y1="${cy}" x2="${nx}" y2="${ny}" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><circle cx="${cx}" cy="${cy}" r="1.9" fill="currentColor"/></svg>`
   );
+  el.appendChild(wordSpan);
   el.title = tooltip;
   el.setAttribute('aria-label', tooltip);
   el.classList.remove('hidden');
@@ -4392,9 +4408,12 @@ function renderHeroAndToday(primaryDict) {
     labels
   });
 
-  // Top-right personal rhythm speedometer (lunar phase in Moon mode, Personal Solar Return in Sun mode)
+  // Top-left personal rhythm speedometer (lunar phase in Moon mode, Personal Solar Return in Sun mode)
   const personalTrendEl = document.getElementById('hero-personal-trend');
   if (personalTrendEl) {
+    const roleObj = personal?.roleKey ? dict.roles?.[personal.roleKey] : null;
+    const roleShortTitle = roleObj?.short_title || roleObj?.title || '';
+    const roleFullTitle = roleObj?.title || '';
     if (isSolarMode) {
       if (personalSolar) {
         const srTitleMap = {
@@ -4404,14 +4423,15 @@ function renderHeroAndToday(primaryDict) {
           phase_minimum: labels.solar_personal_min_full || dict.phases?.phase_minimum?.title || ''
         };
         const srTitle = srTitleMap[personalSolar.phaseKey] || '';
-        const srSub = labels.hero_solar_personal_trend_title || labels.hero_personal_trend_title || '';
+        const srSub = roleFullTitle || labels.hero_solar_personal_trend_title || labels.hero_personal_trend_title || '';
         const srTooltip = `${srTitle} (${Math.round(personalSolar.deltaDeg)}°) · ${srSub}`;
         renderPersonalSpeedometer(
           personalTrendEl,
           personalSolar.phaseKey,
           personalSolar.progressInPhase,
           labels,
-          srTooltip
+          srTooltip,
+          roleShortTitle
         );
       } else {
         personalTrendEl.textContent = '';
@@ -4419,15 +4439,15 @@ function renderHeroAndToday(primaryDict) {
       }
     } else if (personal) {
       const pTitle = dict.phases?.[personal.phaseKey]?.title || '';
-      const pTooltip = pTitle
-        ? `${pTitle} · ${labels.hero_personal_trend_title || labels.hero_trend_title}`
-        : (labels.hero_personal_trend_title || labels.hero_trend_title);
+      const pSub = roleFullTitle || labels.hero_personal_trend_title || labels.hero_trend_title;
+      const pTooltip = [pTitle, pSub].filter(Boolean).join(' · ');
       renderPersonalSpeedometer(
         personalTrendEl,
         personal.phaseKey,
         getLunarPersonalPhaseProgress(personal),
         labels,
-        pTooltip
+        pTooltip,
+        roleShortTitle
       );
     } else {
       personalTrendEl.textContent = '';
@@ -9506,6 +9526,17 @@ function bindEvents() {
         params.set('dict', 'custom');
       }
       params.set('dictId', todayCtx.id);
+      const effBirthDate = getEffectiveBirthDate(todayCtx.scope);
+      if (effBirthDate && todayCtx.scope !== 'general') {
+        const nowHelp = new Date();
+        const helpRef = startOfDay(selectedDate).getTime() === startOfDay(nowHelp).getTime()
+          ? nowHelp
+          : new Date(selectedDate.getFullYear(), selectedDate.getMonth(), selectedDate.getDate(), 21, 0, 0, 0);
+        const helpPersonal = computePersonalState(effBirthDate, selectedDate, helpRef, appState.birthTime);
+        if (helpPersonal?.roleKey) {
+          params.set('role', helpPersonal.roleKey);
+        }
+      }
       params.set('theme', appState.theme === 'light' ? 'light' : 'dark');
       params.set('font', appState.fontSize || 'normal');
       params.set('back', 'index.html#settings');

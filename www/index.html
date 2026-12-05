@@ -38,6 +38,7 @@
           </span>
           <span id="hero-trend" class="hero-trend" title="Тренд лунного цикла">▲</span>
           <span id="hero-illumination" class="hero-illumination tabular-nums" title="Освещённость Луны">--.- %</span>
+          <div id="hero-personal-trend" class="hero-personal-trend hidden" title="Личный ритм"></div>
         </div>
         <div class="hero-top-right-controls">
           <button id="btn-active-alarm" class="hero-alarm-btn hidden" type="button" title="Лунный будильник" aria-label="Отключить и озвучить будильник">
@@ -66,7 +67,6 @@
               <rect x="6" y="6" width="12" height="12" rx="1.5"></rect>
             </svg>
           </button>
-          <div id="hero-personal-trend" class="hero-personal-trend hidden" title="Вектор личного ритма"></div>
         </div>
       </div>
 
@@ -393,7 +393,7 @@
               <input type="date" id="input-birth-date-picker" class="birth-date-native-picker" tabindex="-1" aria-hidden="true" />
             </div>
             <input type="time" id="input-birth-time" class="text-input birth-time-input tabular-nums" aria-label="Время рождения" title="Время рождения (необязательно, по умолчанию 12:00)" />
-            <button type="button" id="btn-clear-birth" class="btn-ghost-compact" data-i18n="btn_clear">Очистить</button>
+            <button type="button" id="btn-clear-birth" class="btn-ghost-compact btn-clear-icon" aria-label="Очистить" title="Очистить">&times;</button>
           </div>
           <div id="profile-summary-box" class="profile-summary hidden"></div>
         </div>
@@ -404,7 +404,7 @@
           <div class="coord-row">
             <input type="text" id="input-observer-lat" class="text-input coord-input tabular-nums" inputmode="decimal" placeholder="Широта" autocomplete="off" aria-label="Широта" />
             <input type="text" id="input-observer-lon" class="text-input coord-input tabular-nums" inputmode="decimal" placeholder="Долгота" autocomplete="off" aria-label="Долгота" />
-            <button type="button" id="btn-clear-coords" class="btn-ghost-compact" data-i18n="btn_clear">Очистить</button>
+            <button type="button" id="btn-clear-coords" class="btn-ghost-compact btn-clear-icon" aria-label="Очистить" title="Очистить">&times;</button>
           </div>
           <p id="location-status-box" class="muted-meta location-status"></p>
         </div>
